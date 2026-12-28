@@ -1,0 +1,65 @@
+{
+  "origin": { "city": "Kuala Lumpur", "airports": ["KUL"], "kiwiPlace": "kuala-lumpur-malaysia", "timeZone": "Asia/Kuala_Lumpur" },
+  "currency": "MYR",
+  "windowDays": 120,
+  "nights": [7, 8],
+  "destinations": [
+    {
+      "id": "istanbul",
+      "city": "Istanbul",
+      "country": "Turkey",
+      "airports": ["IST", "SAW"],
+      "kiwiPlace": "istanbul-turkey",
+      "images": [
+        {
+          "src": "img/panorama.jpg", "width": 1600, "height": 892,
+          "alt": "Istanbul from Galata Tower at dusk: the Golden Horn, Galata Bridge and the Hagia Sophia and Blue Mosque skyline",
+          "caption": "Golden Horn, Galata Bridge and the old city from Galata Tower.",
+          "credit": "Juraj Patekar", "creditUrl": "https://commons.wikimedia.org/wiki/File:Istanbul_panorama_(16293921746).jpg",
+          "license": "CC BY 2.0", "licenseUrl": "https://creativecommons.org/licenses/by/2.0/"
+        },
+        {
+          "src": "img/night.jpg", "width": 1400, "height": 873,
+          "alt": "Yeni Mosque and Galata Bridge lit up at night, seen from Galata Tower",
+          "caption": "Yeni Mosque and Galata Bridge at night.",
+          "credit": "Juraj Patekar", "creditUrl": "https://commons.wikimedia.org/wiki/File:Istanbul_at_night_(16193962812).jpg",
+          "license": "CC BY 2.0", "licenseUrl": "https://creativecommons.org/licenses/by/2.0/"
+        },
+        {
+          "src": "img/skyline.jpg", "width": 1600, "height": 567,
+          "alt": "The Bosphorus with ferries and the modern Istanbul skyline",
+          "caption": "The Bosphorus and the modern skyline.",
+          "credit": "Ben Morlok", "creditUrl": "https://commons.wikimedia.org/wiki/File:Istanbul_Skyline.jpg",
+          "license": "CC BY-SA 2.0", "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0/"
+        }
+      ]
+    },
+    {
+      "id": "budapest",
+      "city": "Budapest",
+      "country": "Hungary",
+      "airports": ["BUD"],
+      "kiwiPlace": "budapest-hungary",
+      "images": [
+        {
+          "src": "img/budapest.jpg", "width": 1600, "height": 1064,
+          "alt": "The green Liberty Bridge over the Danube in Budapest on a sunny day",
+          "caption": "Liberty Bridge and the Danube.",
+          "credit": "Jakub Hałun", "creditUrl": "https://commons.wikimedia.org/wiki/File:20190502_Most_Wolno%C5%9Bci_w_Budapeszcie_1708_2155_DxO.jpg",
+          "license": "CC BY-SA 4.0", "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
+        }
+      ],
+      "trips": [
+        {
+          "id": "via-istanbul",
+          "title": "Via Istanbul on separate tickets",
+          "stops": [
+            { "place": "istanbul", "nights": 1 },
+            { "place": "budapest", "nights": 5 },
+            { "place": "istanbul", "nights": 1 }
+          ]
+        }
+      ]
+    }
+  ]
+}
