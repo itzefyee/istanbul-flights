@@ -1,0 +1,21 @@
+# Checks only. GitHub Pages publishes the site from main by itself, and this workflow does not change that.
+name: Test
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Rules, configuration and saved fares
+        run: node --test test.mjs
+      - name: The page in Chrome, phone and desktop
+        run: node --test page.test.mjs
