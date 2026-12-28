@@ -2,6 +2,7 @@
 
 const list = v => Array.isArray(v) ? v : [];
 const isNights = v => Array.isArray(v) && v.length === 2 && v.every(n => Number.isInteger(n) && n > 0) && v[0] <= v[1];
+export const FEATURES = ['priceTimeline', 'monthlyBest', 'itineraries', 'comparison', 'photos', 'bagWarning', 'splitTicketRisk'];
 const isDays = v => Number.isInteger(v) && v > 0 && v <= 330;
 
 export function validateConfig(cfg) {
@@ -17,13 +18,19 @@ export function validateConfig(cfg) {
   need(/^[A-Z]{3}$/.test(cfg?.currency), 'currency must be a 3-letter code');
   need(isDays(cfg?.windowDays), 'windowDays must be 1 to 330');
   need(isNights(cfg?.nights), 'nights must be [min, max]');
+  for (const [k, v] of Object.entries(cfg?.features ?? {})) {
+    need(FEATURES.includes(k), `features: "${k}" is not a feature, use ${FEATURES.join(', ')}`);
+    need(typeof v === 'boolean', `features: ${k} must be true or false`);
+  }
   const dests = list(cfg?.destinations), ids = dests.map(d => d.id);
   need(dests.length, 'destinations is empty');
+  need(!dests.length || dests.some(d => d.enabled !== false), 'at least one destination must be enabled');
   for (const d of dests) {
     const name = `destination "${d.id}"`;
     need(/^[a-z0-9-]+$/.test(d.id), `${name}: id must be lower case letters, digits and hyphens`);
     need(ids.filter(i => i === d.id).length === 1, `${name}: id is used twice`);
     place(d, name);
+    need(d.enabled === undefined || typeof d.enabled === 'boolean', `${name}: enabled must be true or false`);
     need(typeof d.country === 'string' && d.country, `${name}: country is missing`);
     need(d.windowDays === undefined || isDays(d.windowDays), `${name}: windowDays must be 1 to 330`);
     need(d.nights === undefined || isNights(d.nights), `${name}: nights must be [min, max]`);
@@ -31,6 +38,7 @@ export function validateConfig(cfg) {
     for (const i of list(d.images)) {
       for (const k of ['src', 'alt', 'caption', 'credit', 'license']) need(typeof i[k] === 'string' && i[k], `${name}: image ${k} is missing`);
       for (const k of ['creditUrl', 'licenseUrl']) need(/^https:\/\//.test(i[k]), `${name}: image ${k} must be an https link`);
+      need(i.small === undefined || (typeof i.small === 'string' && i.small), `${name}: image small must be a file name`);
       need(i.width > 0 && i.height > 0, `${name}: image width and height are missing`);
     }
     for (const t of list(d.trips)) {
@@ -45,6 +53,19 @@ export function validateConfig(cfg) {
   }
   if (bad.length) throw new Error('destinations.json is not valid:\n- ' + bad.join('\n- '));
   return cfg;
+}
+
+// What visitors get: switched-off destinations are gone, and so is any trip that stops at one.
+export function visibleConfig(cfg) {
+  const on = cfg.destinations.filter(d => d.enabled !== false), ids = on.map(d => d.id);
+  const features = Object.fromEntries(FEATURES.map(f => [f, cfg.features?.[f] !== false]));
+  features.comparison &&= on.length > 1;
+  return { ...cfg, features, destinations: on.map(d => ({ ...d, trips: list(d.trips).filter(t => t.stops.every(s => ids.includes(s.place))) })) };
+}
+
+// The destination id in a link such as "#tokyo". Links are typed and shared by hand, so any text can arrive here.
+export function idFromHash(hash) {
+  try { return decodeURIComponent(hash.replace(/^#/, '')).trim().toLowerCase(); } catch { return 'not-a-valid-link'; }
 }
 
 export const settings = (cfg, dest) => ({ nights: dest.nights ?? cfg.nights, windowDays: dest.windowDays ?? cfg.windowDays });
@@ -128,9 +149,15 @@ export function compact(fares) {
   return [...keep].sort((a, b) => a.out.dep < b.out.dep ? -1 : 1);
 }
 
+const isTime = s => /^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(s) && !isNaN(Date.parse(s));
+const isLeg = l => isTime(l?.dep) && isTime(l.arr) && l.min > 0 && list(l.flights).length > 0 && l.flights.every(f => list(f).length === 4 && f.every(x => typeof x === 'string' && x));
+const isFare = f => f?.price > 0 && [0, 1].includes(f.bag) && list(f.included).length === 3 && isLeg(f.out) && (f.back === undefined || isLeg(f.back));
+
 export function validateData(data, dest, currency) {
-  if (data?.destination !== dest.id || data.currency !== currency || isNaN(Date.parse(data.checkedAt)) || !data.window?.from || !data.window?.to
-    || !Array.isArray(data.fares) || !data.fares.every(f => f.price > 0 && f.out?.dep && f.back?.dep) || !Array.isArray(data.trips))
+  if (data?.destination !== dest.id || data.currency !== currency || isNaN(Date.parse(data.checkedAt)) || isNaN(Date.parse(data.window?.from)) || isNaN(Date.parse(data.window?.to))
+    || !isNights(data.nights) || typeof data.airlines !== 'object' || !data.airlines
+    || !Array.isArray(data.fares) || !data.fares.every(f => isFare(f) && f.back)
+    || !Array.isArray(data.trips) || !data.trips.every(t => Array.isArray(t?.options) && t.options.every(o => list(o?.tickets).length && o.tickets.every(isFare) && (!o.single || isFare(o.single)))))
     throw new Error(`Fare data for ${dest.id} is not valid`);
   return data;
 }
@@ -149,6 +176,31 @@ export function tripLegs(option) {
   const [first, ...rest] = option.tickets;
   return [{ leg: first.out, ticket: 1 }, ...rest.map((t, i) => ({ leg: t.out, ticket: i + 2 })), ...(first.back ? [{ leg: first.back, ticket: 1 }] : [])];
 }
+
+// For a fare without a checked bag: the cheapest fare that leaves the same day and has one. Null when there is nothing to warn about.
+export function bagGap(fare, fares) {
+  if (fare.included[2] > 0) return null;
+  const same = fares.filter(f => f.included[2] > 0 && day(f.out.dep) === day(fare.out.dep) && (!isNonstop(fare) || isNonstop(f)));
+  const bagged = cheapest(same);
+  return { bagged, extra: bagged && bagged.price - fare.price };
+}
+
+// How easily one late flight breaks a trip on separate tickets, from the time and airports between two tickets.
+// Under 6 hours a normal delay is enough. Under 24 hours, or with an airport change, one cancelled flight is enough.
+export function splitRisk(option) {
+  const legs = tripLegs(option), gaps = [];
+  for (let i = 1; i < legs.length; i++) {
+    if (legs[i].ticket === legs[i - 1].ticket) continue;
+    const a = legs[i - 1].leg, b = legs[i].leg;
+    gaps.push({ min: Math.round((Date.parse(b.dep) - Date.parse(a.arr)) / 6e4), change: a.flights.at(-1)[3] !== b.flights[0][2] });
+  }
+  if (!gaps.length) return null;
+  const min = Math.min(...gaps.map(g => g.min)), change = gaps.some(g => g.change);
+  return { level: min < 360 ? 'high' : min < 1440 || change ? 'medium' : 'lower', min, change };
+}
+
+// The Kiwi page for a route without dates, for when no saved fare can be shown.
+export const routeUrl = (from, to) => `https://www.kiwi.com/en/cheap-flights/${from}/${to}/`;
 
 // Kiwi's short booking links die within weeks, so link to a dated search, which keeps working.
 export function searchUrl({ from, to, currency, fare }) {

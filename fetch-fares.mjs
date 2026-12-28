@@ -121,7 +121,7 @@ function save(path, text) {
 }
 
 const want = process.argv[2];
-const chosen = cfg.destinations.filter(d => want === 'all' || d.id === want);
+const chosen = cfg.destinations.filter(d => want === 'all' ? d.enabled !== false : d.id === want);
 if (!chosen.length) {
   console.error(`Usage: node fetch-fares.mjs <id | all>\nIds: ${cfg.destinations.map(d => d.id).join(', ')}`);
   process.exitCode = 1;

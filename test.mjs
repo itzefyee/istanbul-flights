@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { compact, isNonstop, readResult, searchUrl, splitByRoute, toFare, tripLegs, tripTotal, upcoming, validateConfig, validateData } from './fares.mjs';
+import { FEATURES, bagGap, compact, idFromHash, isNonstop, readResult, searchUrl, splitByRoute, splitRisk, toFare, tripLegs, tripTotal, upcoming, validateConfig, validateData, visibleConfig } from './fares.mjs';
 
 const file = p => new URL(p, import.meta.url);
 const read = p => JSON.parse(readFileSync(file(p), 'utf8'));
@@ -29,6 +29,44 @@ test('destinations.json is valid, and mistakes are named', () => {
   assert.throws(broken(c => { c.destinations[1].trips[0].stops[0].place = 'paris'; }), /"paris" is not a destination/);
   assert.throws(broken(c => { delete c.destinations[0].images[0].credit; }), /credit is missing/);
   assert.throws(broken(c => { c.nights = [8, 7]; }), /nights/);
+  assert.throws(broken(c => { c.features.typo = true; }), /"typo" is not a feature/);
+  assert.throws(broken(c => { c.features.photos = 'no'; }), /photos must be true or false/);
+  assert.throws(broken(c => { c.destinations.forEach(d => { d.enabled = false; }); }), /at least one/);
+});
+
+test('switches: off means gone, and a missing switch means on', () => {
+  const c = config();
+  delete c.features;
+  assert.deepEqual(Object.values(visibleConfig(c).features), FEATURES.map(() => true));
+  c.destinations.find(d => d.id === 'istanbul').enabled = false;
+  const seen = visibleConfig(c);
+  assert.ok(!seen.destinations.some(d => d.id === 'istanbul'));
+  assert.deepEqual(seen.destinations.find(d => d.id === 'budapest').trips, []); // it stops in Istanbul
+  c.destinations.forEach(d => { d.enabled = d.id === 'budapest'; });
+  assert.equal(visibleConfig(c).features.comparison, false); // nothing to compare with
+});
+
+test('a destination id is read from any link text', () => {
+  assert.equal(idFromHash(''), '');
+  assert.equal(idFromHash('#Istanbul%20'), 'istanbul');
+  assert.equal(idFromHash('#%E0%A4%A'), 'not-a-valid-link');
+});
+
+test('a bag warning compares fares that leave the same day', () => {
+  const plain = fare(100, undefined, 0), bagged = fare(180), other = fare(110, '2027-01-11T09:00');
+  assert.deepEqual(bagGap(plain, [plain, bagged, other]), { bagged, extra: 80 });
+  assert.deepEqual(bagGap(plain, [plain, other]), { bagged: null, extra: null });
+  assert.equal(bagGap(bagged, [plain, bagged]), null);
+});
+
+test('split-ticket risk comes from the shortest gap and any airport change', () => {
+  const leg = (dep, arr, from, to) => ({ dep, arr, flights: [['X', 'X1', from, to]] });
+  const trip = (leave, from = 'IST') => ({ tickets: [{ out: leg('2027-01-01T08:00', '2027-01-01T14:00', 'KUL', 'IST') }, { out: leg(leave, '2027-01-09T10:00', from, 'BUD') }] });
+  assert.deepEqual(splitRisk(trip('2027-01-01T19:59')), { level: 'high', min: 359, change: false });
+  assert.equal(splitRisk(trip('2027-01-01T20:00')).level, 'medium');
+  assert.equal(splitRisk(trip('2027-01-02T14:00')).level, 'lower');
+  assert.deepEqual(splitRisk(trip('2027-01-03T14:00', 'SAW')), { level: 'medium', min: 2880, change: true });
+  assert.equal(splitRisk({ tickets: [fare(1)] }), null);
 });
 
 test('every fetched file matches the destination list', () => {

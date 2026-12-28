@@ -1,10 +1,11 @@
 import {
-  addDays, cheapest, day, isNonstop, localTime, nightsBetween, perDay, perMonth, searchUrl, settings, stops, tripLegs, tripTotal, upcoming, validateConfig, validateData,
+  addDays, bagGap, cheapest, day, idFromHash, isNonstop, localTime, nightsBetween, perDay, perMonth, routeUrl, searchUrl, settings, splitRisk, stops, tripLegs, tripTotal, upcoming,
+  validateConfig, validateData, visibleConfig,
 } from './fares.mjs';
 
 const $ = id => document.getElementById(id);
-const STALE_DAYS = 14;
-let cfg, current = null, index = 0, selected = null;
+const STALE_DAYS = 14, TIMEOUT_MS = 15000;
+let cfg, current = null, index = 0, selected = null, showing = 0;
 const loads = new Map();
 const wide = matchMedia('(min-width:44rem)');
 
@@ -49,13 +50,31 @@ function bagText([personal, cabin, checked]) {
   return has.length ? has.join(' + ') : 'no bags listed';
 }
 
+const on = feature => cfg.features[feature];
+const button = (label, onclick) => h('button', { type: 'button', class: 'ghost', onclick }, label);
+
+/* loading */
+async function getJson(path) {
+  const r = await fetch(path, { cache: 'no-cache', signal: AbortSignal.timeout(TIMEOUT_MS) });
+  if (!r.ok) throw Object.assign(new Error('HTTP ' + r.status), { missing: r.status === 404 });
+  return r.json();
+}
+// Says what went wrong in words a visitor can act on.
+const reason = e => navigator.onLine === false ? 'You are offline. This page tries again when the connection is back.'
+  : e.name === 'TimeoutError' ? 'The site took too long to answer.'
+  : e.name === 'TypeError' ? 'The connection failed.'
+  : /^HTTP/.test(e.message) ? `The site answered with an error (${e.message}).`
+  : 'The saved file is damaged, so nothing from it is shown.';
+
 function load(dest) {
-  if (!loads.has(dest.id)) loads.set(dest.id, fetch(`data/${dest.id}.json`, { cache: 'no-cache' }).then(async r => {
-    if (r.status === 404) return { state: 'none' };
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    return { state: 'ok', data: validateData(await r.json(), dest, cfg.currency) };
-  }).catch(e => { console.warn(`${dest.id}: ${e.message}`); return { state: 'failed' }; }));
+  if (!loads.has(dest.id)) loads.set(dest.id, getJson(`data/${dest.id}.json`).then(d => ({ state: 'ok', data: validateData(d, dest, cfg.currency) }))
+    .catch(e => { console.warn(`${dest.id}: ${e.message}`); return e.missing ? { state: 'none' } : { state: 'failed', why: reason(e) }; }));
   return loads.get(dest.id);
+}
+// Loads only what failed, and leaves a working page and its chosen date alone.
+async function retry() {
+  const dropped = await Promise.all([...loads].map(async ([id, l]) => (await l).state !== 'ok' && loads.delete(id)));
+  if (dropped.some(Boolean)) await (current ? renderCompare() : show()).catch(broken);
 }
 
 /* choices */
@@ -112,36 +131,81 @@ function renderPicker() {
   $('prev').disabled = index === 0;
   $('next').disabled = index >= all.length - per;
   $('jump').disabled = !best.size;
+  if (on('priceTimeline')) renderSky(best, tier, prices);
   renderFare(best.get(selected), { min, lo, hi });
+}
+
+// The whole search window as one row of bars. The slider on top moves the selected date.
+function renderSky(best, tier, prices) {
+  const { from, to } = current.data.window, bars = $('sky-bars'), days = nightsBetween(from, to) + 1, top = prices.at(-1);
+  $('sky').hidden = !best.size;
+  if (bars.childElementCount !== days) {
+    bars.replaceChildren(...Array.from({ length: days }, () => h('i')));
+    const starts = [0, ...Array.from({ length: days }, (_, i) => i).filter(i => i && addDays(from, i).endsWith('-01'))];
+    // A month with only a few days in the window has no room for its name.
+    $('sky-months').replaceChildren(...starts.map((s, i) => { const n = (starts[i + 1] ?? days) - s; return h('span', { style: `flex:${n}` }, n > 9 ? date(addDays(from, s), { month: 'short' }) : ''); }));
+  }
+  [...bars.children].forEach((b, i) => {
+    const f = best.get(addDays(from, i));
+    b.className = !f ? 'na' : day(f.out.dep) === selected ? 'now' : tier(f.price);
+    b.style.setProperty('--h', f ? f.price / top : 0);
+  });
+  $('sky-range').textContent = best.size ? `${num(prices[0])} lowest, ${num(top)} highest` : '';
+  if (!best.size) return;
+  const f = best.get(selected), at = nightsBetween(from, selected), input = $('sky-input');
+  input.max = days - 1;
+  input.value = at;
+  input.setAttribute('aria-valuetext', `${longDate(selected)}, ${money(f.price)}`);
+  $('sky-now').textContent = `${shortDate(selected)} · ${money(f.price)}`;
+}
+
+// Not every day has a fare, so move on to the next one in the direction of travel.
+function slide() {
+  const { from } = current.data.window, to = +$('sky-input').value, at = nightsBetween(from, selected);
+  const days = [...new Set(chosenFares().map(f => nightsBetween(from, f.out.dep)))].sort((a, b) => a - b);
+  pick(addDays(from, to >= at ? days.find(d => d >= to) ?? days.at(-1) : days.findLast(d => d <= to) ?? days[0]), false);
+}
+
+function bagWarning(f) {
+  const gap = on('bagWarning') && bagGap(f, current.data.fares);
+  if (!gap) return null;
+  const { bagged, extra } = gap;
+  const text = !bagged ? 'No fare with a checked bag was found for this date.'
+    : extra > 0 ? `With a checked bag, the lowest fare this day is ${money(bagged.price)}. That is ${money(extra)} more.`
+    : `A fare with a checked bag costs ${extra ? `${money(-extra)} less` : 'the same'} this day: ${money(bagged.price)}.`;
+  return h('div', { class: 'bag-warn' }, h('strong', {}, 'No checked bag in this price. '), text, bagged && button('Show fares with a bag', () => { $('bag').checked = true; renderChoices(); $('bag').focus(); }));
 }
 
 function renderFare(f, { min, lo, hi }) {
   const { data, dest } = current;
-  if (!f) return $('fare').replaceChildren(h('p', { class: 'empty' }, 'No fare matches these choices.'));
+  if (!f) return $('fare').replaceChildren(h('h3', {}, 'No fare matches'), h('p', { class: 'empty' }, `No saved fare to ${dest.city} fits these choices.`),
+    button('Show all fares', () => { $('nonstop').checked = false; if (!chosenFares().length) $('bag').checked = !$('bag').checked; renderChoices(); }));
   const verdict = f.price === min ? 'Lowest fare in the window' : f.price <= lo ? 'Cheaper than most dates' : f.price >= hi ? 'Higher than most dates' : 'Typical for this window';
   const line = (k, v, sub) => h('div', {}, h('dt', {}, k), h('dd', {}, v, [sub].flat().filter(Boolean).map(s => h('span', {}, s))));
-  $('fare').replaceChildren(
+  $('fare').replaceChildren(...[
     h('h3', {}, 'Your fare'),
     h('div', {}, h('div', { class: 'big' }, h('small', {}, cfg.currency), num(f.price)), h('div', { class: 'verdict-line' }, verdict)),
     h('dl', {},
       line('Out', longDate(f.out.dep), [legText(f.out), `${numbers(f.out)} · ${stopText(f.out)} · ${hours(f.out.min)}`]),
       line('Back', longDate(f.back.dep), [legText(f.back), `${numbers(f.back)} · ${stopText(f.back)} · ${hours(f.back.min)}`]),
       line('Stay', plural(nightsBetween(f.out.arr, f.back.dep), 'night'), [airlineNames([f.out, f.back], data), mixed(f)]),
-      line('Bags', bagText(f.included), f.bag ? 'Checked bag is in this price' : f.included[2] ? '' : 'A checked bag costs extra')),
-    fareLink(dest, f, h('span', {}, 'Check on Kiwi.com ', h('span', { 'aria-hidden': 'true' }, '→')), 'btn'),
-    h('p', { class: 'note' }, `${checkedOn(data)}. The link opens a live search for these dates, so the price may differ.`));
+      line('Bags', bagText(f.included), f.included[2] ? 'Checked bag is in this price' : on('bagWarning') ? '' : 'A checked bag costs extra')),
+    bagWarning(f),
+    fareLink(dest, f, 'Check on Kiwi.com', 'btn'),
+    h('p', { class: 'note' }, `${checkedOn(data)}. The link opens a live search for these dates, so the price may differ.`)].filter(Boolean));
 }
 
-function pick(d, all = months()) {
+function pick(d, focus = true) {
   selected = d;
-  const at = all.indexOf(d.slice(0, 7)), per = wide.matches ? 2 : 1;
+  const all = months(), at = all.indexOf(d.slice(0, 7)), per = wide.matches ? 2 : 1;
   if (at < index || at > index + per - 1) index = at;
   renderPicker();
-  $('months').querySelector(`[data-d="${d}"]`)?.focus({ preventScroll: true });
+  if (focus) $('months').querySelector(`[data-d="${d}"]`)?.focus({ preventScroll: true });
 }
 
 /* lists */
 function renderMonths() {
+  if (!on('monthlyBest')) return;
   const { data, dest } = current, best = perMonth(chosenFares());
   $('cheap-note').textContent = `One best fare per month, ${bag() ? 'with one checked bag' : 'no checked bag asked for'}. ${checkedOn(data)}.`;
   $('cheap-list').replaceChildren(...best.map(f => row(
@@ -165,11 +229,18 @@ function timeline(stopsList, legs, data) {
   return h('ol', { class: 'line' }, items);
 }
 
+const RISK = { high: 'High risk', medium: 'Medium risk', lower: 'Lower risk' };
+function riskBadge(option) {
+  const r = on('splitTicketRisk') && splitRisk(option);
+  return r && h('p', { class: `badge ${r.level}` }, h('strong', {}, RISK[r.level]), `Shortest gap between two tickets is ${hours(r.min)}, ${r.change ? 'with a change of airport' : 'at the same airport'}.`);
+}
+
 function renderTrips() {
+  if (!on('itineraries')) return;
   const { data, dest } = current, b = bag(), best = cheapest(data.fares.filter(f => f.bag === b));
   const bagNote = b ? 'with one checked bag on every flight' : 'with no checked bag asked for';
   $('trips-note').textContent = `Every stop and flight in order, ${bagNote}. ${checkedOn(data)}.`;
-  const card = (title, price, sub, ...rest) => h('article', { class: 'trip' }, h('div', { class: 'trip-h' }, h('h3', {}, title), price && h('div', { class: 'fr-p' }, h('small', {}, cfg.currency), num(price))), sub && h('p', { class: 'fine' }, sub), rest);
+  const card = (title, price, sub, ...rest) => h('article', { class: 'trip' }, h('div', { class: 'trip-h' }, h('h3', {}, title), price && h('div', { class: 'fr-p' }, h('small', {}, cfg.currency), num(price))), sub && h('p', { class: 'fine' }, sub), rest.filter(Boolean));
   const cards = [];
   if (best) cards.push(card('Cheapest single booking', best.price, `One Kiwi.com booking, ${bagText(best.included)}.${mixed(best) ? ` ${mixed(best)}.` : ''}`,
     timeline([{ city: dest.city, nights: nightsBetween(best.out.arr, best.back.dep) }], [{ leg: best.out }, { leg: best.back }], data),
@@ -185,7 +256,7 @@ function renderTrips() {
       return h('li', {}, `${label}: ${money(price)}. `, h('strong', {}, diff > 0 ? `Separate tickets save ${money(diff)}.` : diff < 0 ? `Separate tickets cost ${money(-diff)} more.` : 'Same price.'));
     };
     const ends = [cfg.origin, ...t.stops.map(s => find(s.place)), cfg.origin];
-    cards.push(card(t.title, total, `Total of ${plural(o.tickets.length, 'separate ticket')}, ${bagNote}.`,
+    cards.push(card(t.title, total, `Total of ${plural(o.tickets.length, 'separate ticket')}, ${bagNote}.`, riskBadge(o),
       timeline(t.stops.map(s => ({ city: find(s.place).city, nights: s.nights })), legs, data),
       h('ul', { class: 'flist' }, o.tickets.map((f, i) => row(`Ticket ${i + 1}: ${ends[i].city} ${f.back ? '↔' : '→'} ${ends[i + 1].city}`, `${airlineNames([f.out, f.back].filter(Boolean), data)} · ${bagText(f.included)}`, num(f.price),
         h('a', { class: 'fr-l', target: '_blank', rel: 'noopener noreferrer', href: searchUrl({ from: ends[i].kiwiPlace, to: ends[i + 1].kiwiPlace, currency: cfg.currency, fare: f }) }, 'Check', h('span', { class: 'sr-only' }, ` ticket ${i + 1} on Kiwi.com`))))),
@@ -194,34 +265,40 @@ function renderTrips() {
         best && versus(`Cheapest single booking on any date (${shortDate(best.out.dep)})`, best.price)),
       h('p', { class: 'risk' }, h('strong', {}, 'Separate tickets carry a risk. '), 'If one flight is late or cancelled, the next airline does not have to rebook or refund you. You may need to collect your bags, check them in again and pass immigration between tickets.')));
   }
-  if (!dest.trips?.length) cards.push(h('p', { class: 'fine' }, `No multi-stop trip is set up for ${dest.city}.`));
+  if (!cards.length) cards.push(h('p', { class: 'none' }, `No saved fare to ${dest.city} fits this bag choice.`));
   $('trips-list').replaceChildren(...cards);
 }
 
-const figure = (i, lazy) => h('figure', {}, h('img', { src: i.src, width: i.width, height: i.height, alt: i.alt, loading: lazy ? 'lazy' : undefined }),
+const figure = (i, lazy) => h('figure', { style: `--ratio:${i.width / i.height}` }, h('img', {
+  ...(i.small && { srcset: `${i.small} 1080w, ${i.src} ${i.width}w`, sizes: lazy ? '(min-width:44rem) 60vw, 100vw' : '100vw' }),
+  src: i.src, width: i.width, height: i.height, alt: i.alt, loading: lazy ? 'lazy' : undefined, fetchpriority: lazy ? undefined : 'high',
+  onerror: e => { e.target.closest('figure').hidden = true; }, // no credit line for a photo that is not there
+}),
   h('figcaption', {}, `${i.caption} Photo: `, link(i.creditUrl, i.credit), ', ', link(i.licenseUrl, i.license)));
 
 /* comparison */
 async function renderCompare() {
+  if (!on('comparison')) return;
+  if (!$('compare-rows').childElementCount) $('compare-rows').replaceChildren(...cfg.destinations.map(d => h('tr', { class: 'wait' }, h('th', { scope: 'row' }, d.city), h('td', { colspan: 6 }, 'Loading fares.'))));
   const rows = await Promise.all(cfg.destinations.map(async d => {
     const l = await load(d);
-    if (l.state !== 'ok') return { d, why: l.state === 'none' ? 'No fares fetched yet' : 'Fares could not be loaded' };
+    if (l.state !== 'ok') return { d, why: l.state === 'none' ? 'No fares saved yet.' : 'Fares could not be loaded.', again: l.state === 'failed' };
     const data = upcoming(l.data, now()), of = b => cheapest(data.fares.filter(f => f.bag === b));
     const direct = cheapest(data.fares.filter(f => f.bag === 1 && isNonstop(f)));
-    return data.fares.length ? { d, data, plain: of(0), bagged: of(1), direct } : { d, why: 'All saved fares have departed' };
+    return data.fares.length ? { d, data, plain: of(0), bagged: of(1), direct } : { d, why: 'Every saved fare has departed.' };
   }));
   const rank = r => r.bagged?.price ?? Infinity;
   rows.sort((a, b) => rank(a) === rank(b) ? 0 : rank(a) - rank(b));
-  const cell = (main, ...subs) => h('td', {}, main, subs.filter(Boolean).map(s => h('span', { class: 'sub' }, s)));
-  const price = f => f ? h('td', {}, h('span', { class: 'cp' }, num(f.price)), h('span', { class: 'sub' }, shortDate(f.out.dep)), h('span', { class: 'sub' }, bagText(f.included))) : cell('No fare found');
-  $('compare-rows').replaceChildren(...rows.map(({ d, why, data, plain, bagged: f, direct }) => {
-    const name = h('th', { scope: 'row' }, h('a', { href: '#' + d.id, 'aria-current': current?.dest === d ? 'true' : undefined }, d.city), h('span', { class: 'sub' }, `${d.country}, ${range(data?.nights ?? settings(cfg, d).nights)}`));
-    if (why) return h('tr', {}, name, h('td', { colspan: 6 }, why + '.'));
-    return h('tr', {}, name, price(plain), price(f),
-      f ? cell(`Out: ${count(f.out)}`, `Back: ${count(f.back)}`, direct ? `Non-stop from ${num(direct.price)}` : 'No non-stop found') : cell('-'),
-      f ? cell(`Out: ${hours(f.out.min)}`, `Back: ${hours(f.back.min)}`) : cell('-'),
-      cell(f ? monthName(f.out.dep.slice(0, 7), 'short') : '-'),
-      cell(plainDate(localTime(cfg.origin.timeZone, new Date(data.checkedAt)))));
+  const cell = (label, main, ...subs) => h('td', { 'data-label': label }, main, subs.filter(Boolean).map(s => h('span', { class: 'sub' }, s)));
+  const price = (label, f) => f ? h('td', { 'data-label': label }, h('span', { class: 'cp' }, num(f.price)), h('span', { class: 'sub' }, shortDate(f.out.dep)), h('span', { class: 'sub' }, bagText(f.included))) : cell(label, 'No fare found');
+  $('compare-rows').replaceChildren(...rows.map(({ d, why, again, data, plain, bagged: f, direct }) => {
+    const name = h('th', { scope: 'row' }, h('a', { href: '#' + d.id, 'aria-current': $('pick').value === d.id ? 'true' : undefined }, d.city), h('span', { class: 'sub' }, `${d.country}, ${range(data?.nights ?? settings(cfg, d).nights)}`));
+    if (why) return h('tr', {}, name, h('td', { colspan: 6 }, why, again && button('Try again', retry)));
+    return h('tr', {}, name, price('No bag asked for', plain), price('With checked bag', f),
+      f ? cell('Stops', `Out: ${count(f.out)}`, `Back: ${count(f.back)}`, direct ? `Non-stop from ${num(direct.price)}` : 'No non-stop found') : cell('Stops', '-'),
+      f ? cell('Travel time', `Out: ${hours(f.out.min)}`, `Back: ${hours(f.back.min)}`) : cell('Travel time', '-'),
+      cell('Cheapest month', f ? monthName(f.out.dep.slice(0, 7), 'short') : '-'),
+      cell('Checked on', plainDate(localTime(cfg.origin.timeZone, new Date(data.checkedAt)))));
   }));
 }
 
@@ -233,9 +310,29 @@ function notice(...kids) {
 
 function renderChoices() { renderPicker(); renderMonths(); renderTrips(); }
 
+// Shown only while the page really waits for a file. Saved fares are reused, so a second visit has no wait.
+function renderSkeleton() {
+  const bone = cls => h('span', { class: 'bone ' + cls });
+  $('months').className = 'months' + (wide.matches ? ' two' : '');
+  $('months').replaceChildren(...Array.from({ length: wide.matches ? 2 : 1 }, () => h('div', { class: 'month' }, bone('title'), h('div', { class: 'grid' }, Array.from({ length: 35 }, () => bone('cell'))))));
+  $('fare').replaceChildren(bone('title'), bone('price'), ...Array.from({ length: 4 }, () => bone('row')));
+  $('cheap-list').replaceChildren(...Array.from({ length: 5 }, () => h('li', { class: 'fr' }, bone('row'))));
+  $('trips-list').replaceChildren(h('div', { class: 'trip' }, bone('title'), bone('row'), bone('row')));
+  for (const id of ['range', 'cheap-note', 'trips-note']) $(id).textContent = '';
+  $('sky').hidden = true;
+}
+function waiting(yes) {
+  $('fares').inert = yes;
+  $('fares').setAttribute('aria-busy', String(yes));
+}
+
+const elsewhere = not => h('ul', { class: 'others' }, cfg.destinations.filter(d => d !== not).map(d => h('li', {}, h('a', { href: '#' + d.id }, `${d.city}, ${d.country}`))));
+const live = dest => h('p', {}, link(routeUrl(cfg.origin.kiwiPlace, dest.kiwiPlace), `See ${cfg.origin.city} to ${dest.city} on Kiwi.com`));
+
 async function show() {
-  const id = decodeURIComponent(location.hash.slice(1));
+  const id = idFromHash(location.hash);
   const dest = id ? find(id) : cfg.destinations[0];
+  const turn = ++showing;
   current = null; selected = null; index = 0;
   $('fares').hidden = true;
   $('hero').hidden = $('params').hidden = !dest;
@@ -245,34 +342,44 @@ async function show() {
   if (!dest) {
     document.title = 'Destination not found - fares from ' + cfg.origin.city;
     $('city').textContent = 'nowhere yet';
-    $('lede').textContent = 'That destination is not on this site. Choose one from the list above.';
+    $('lede').textContent = 'That destination is not on this site. The link may be mistyped, or the destination may have been taken off.';
     $('photos').replaceChildren();
-    notice();
+    notice(h('p', {}, h('strong', {}, 'Go to a destination that is here:')), elsewhere());
     return renderCompare();
   }
   document.title = `${cfg.origin.city} to ${dest.city} - return fares in ${cfg.currency}`;
   $('city').textContent = dest.city;
-  $('hero').replaceChildren(figure(dest.images[0]));
-  $('photos').replaceChildren(...dest.images.slice(1).map(i => figure(i, true)));
+  $('hero').hidden = !on('photos');
+  if (on('photos')) {
+    if ($('hero').dataset.id !== dest.id) $('hero').replaceChildren(figure(dest.images[0]));
+    $('hero').dataset.id = dest.id;
+    $('photos').replaceChildren(...dest.images.slice(1).map(i => figure(i, true)));
+  }
   $('lede').textContent = 'Loading fares.';
   notice();
-  const param = (k, v) => h('div', {}, h('dt', {}, k), h('dd', {}, v));
-  const params = data => $('params').replaceChildren(param('Route', `${cfg.origin.airports.join(' / ')} ↔ ${dest.airports.join(' / ')}`),
-    ...(data ? [param('Depart between', `${plainDate(data.window.from)} to ${plainDate(data.window.to)}`)] : []), param('Stay', range(data?.nights ?? settings(cfg, dest).nights)), param('Trip', 'Return, economy'), param('Source', 'Kiwi.com'));
+  const param = (k, v, cls) => h('div', { class: cls }, h('dt', {}, k), h('dd', {}, v));
+  const params = data => $('params').replaceChildren(param('Route', `${cfg.origin.airports.join(' / ')} ↔ ${dest.airports.join(' / ')}`), param('Stay', range(data?.nights ?? settings(cfg, dest).nights)),
+    param('Depart between', data ? `${plainDate(data.window.from)} to ${plainDate(data.window.to)}` : '-', 'wide-p'), param('Trip', 'Return, economy'), param('Source', 'Kiwi.com'));
   params();
+  renderSkeleton();
+  waiting(true);
+  $('fares').hidden = false;
 
+  const compared = renderCompare();
   const loaded = await load(dest);
-  if ($('pick').value !== dest.id) return; // another destination was chosen while this one loaded
+  if (turn !== showing) return; // another destination was chosen while this one loaded
+  waiting(false);
+  $('fares').hidden = true;
   const data = loaded.state === 'ok' && upcoming(loaded.data, now());
   if (loaded.state === 'none') {
-    $('lede').textContent = `No fares have been fetched for ${dest.city} yet.`;
-    notice(h('p', {}, 'Run ', h('code', {}, `node fetch-fares.mjs ${dest.id}`), ' to add them.'));
+    $('lede').textContent = `No fares have been saved for ${dest.city} yet.`;
+    notice(h('p', {}, 'Look at live prices, or choose another destination.'), live(dest), elsewhere(dest));
   } else if (loaded.state === 'failed') {
     $('lede').textContent = `Fares for ${dest.city} could not be loaded.`;
-    notice(h('p', {}, 'Check your connection and try again.'), h('button', { type: 'button', class: 'ghost', onclick: () => { loads.delete(dest.id); show(); } }, 'Try again'));
+    notice(h('p', {}, loaded.why), button('Try again', retry), live(dest));
   } else if (!data.fares.length) {
     $('lede').textContent = `Every saved fare for ${dest.city} has already departed.`;
-    notice(h('p', {}, `${checkedOn(data)}. New fares need to be fetched.`));
+    notice(h('p', {}, `${checkedOn(data)}. Look at live prices, or choose another destination.`), live(dest), elsewhere(dest));
   } else {
     current = { dest, data };
     params(data);
@@ -289,35 +396,50 @@ async function show() {
       'Pick a date below to see the flights.'].filter(Boolean));
     $('checked').textContent = `${checkedOn(data)} · all prices ${cfg.currency}, 1 adult`;
     const age = nightsBetween(data.checkedAt, now());
-    if (age > STALE_DAYS) notice(h('p', {}, h('strong', {}, `These fares are ${age} days old. `), 'Use them as a guide and check the live price before you plan around them.'));
+    if (age > STALE_DAYS) notice(h('p', {}, h('strong', {}, `These fares are ${age} days old. `), 'Use them as a guide and check the live price before you plan around them.'), live(dest));
     $('fares').hidden = false;
     renderChoices();
   }
-  renderCompare();
+  if (!current) $('params').querySelector('.wide-p').remove(); // no saved dates to name
+  await compared;
+}
+
+// The last safety net: whatever breaks, the visitor gets a sentence and a way on, never a page that loads for ever.
+function broken(e) {
+  console.error(e);
+  waiting(false);
+  $('fares').hidden = true;
+  $('lede').textContent = 'Something went wrong while showing this page.';
+  notice(h('p', {}, 'Reload the page to try again.'), button('Reload', () => location.reload()));
 }
 
 async function start() {
+  $('lede').textContent = 'Loading fares.';
+  notice();
   try {
-    const r = await fetch('destinations.json', { cache: 'no-cache' });
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    cfg = validateConfig(await r.json());
+    cfg = visibleConfig(validateConfig(await getJson('destinations.json')));
   } catch (e) {
     console.warn(e.message);
     $('lede').textContent = 'The destination list could not be loaded.';
     $('compare').hidden = true;
-    return notice(h('p', {}, 'Check your connection and try again.'), h('button', { type: 'button', class: 'ghost', onclick: () => location.reload() }, 'Try again'));
+    addEventListener('online', start, { once: true });
+    return notice(h('p', {}, reason(e)), button('Try again', () => { removeEventListener('online', start); start(); }));
   }
+  for (const el of document.querySelectorAll('[data-feature]')) el.hidden = !on(el.dataset.feature);
   $('pick').replaceChildren(h('option', { value: '', disabled: true, hidden: true }, 'Choose'), ...cfg.destinations.map(d => h('option', { value: d.id }, `${d.city}, ${d.country}`)));
   $('pick').disabled = false;
   $('pick').addEventListener('change', () => { location.hash = $('pick').value; });
   $('to-compare').addEventListener('click', () => { $('compare').scrollIntoView(); $('compare-title').focus({ preventScroll: true }); });
-  addEventListener('hashchange', () => { scrollTo(0, 0); show(); });
+  const open = () => show().catch(broken);
+  addEventListener('hashchange', () => { scrollTo(0, 0); open(); });
+  addEventListener('online', retry);
   for (const id of ['bag', 'nonstop']) $(id).addEventListener('change', renderChoices);
   const step = n => () => { index += n * (wide.matches ? 2 : 1); renderPicker(); };
   $('prev').addEventListener('click', step(-1));
   $('next').addEventListener('click', step(1));
+  $('sky-input').addEventListener('input', slide);
   $('jump').addEventListener('click', () => pick(day(cheapest(chosenFares()).out.dep)));
   wide.addEventListener('change', () => current && renderPicker());
-  show();
+  open();
 }
 start();
