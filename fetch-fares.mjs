@@ -1,7 +1,7 @@
 // Usage: node fetch-fares.mjs <destination id | all>
 // Writes data/<id>.json only after every search for that destination has succeeded.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { addDays, cheapest, compact, day, isNonstop, localTime, nightsBetween, perDay, readResult, settings, toFare, tripTotal, validateConfig } from './fares.mjs';
+import { addDays, cheapest, compact, day, isNonstop, localTime, nightsBetween, perDay, readResult, settings, splitByRoute, toFare, tripTotal, validateConfig } from './fares.mjs';
 
 const ROOT = new URL('./', import.meta.url);
 const cfg = validateConfig(JSON.parse(readFileSync(new URL('destinations.json', ROOT), 'utf8')));
@@ -46,14 +46,18 @@ async function inTurn(items, run) {
 async function fetchDestination(dest) {
   const { nights, windowDays } = settings(cfg, dest);
   const from = day(localTime(cfg.origin.timeZone)), to = addDays(from, windowDays - 1);
-  const raw = [], airlines = {};
+  const raw = [], airlines = {}, skipped = [];
   const weeks = [];
   for (let d = from; d <= to; d = addDays(d, 7)) weeks.push({ departureDate: kiwiDate(d), departureDateTo: kiwiDate(addDays(d, 6) < to ? addDays(d, 6) : to) });
 
-  const search = async (a, b, bag, extra) => (await kiwi({
-    flyFrom: kiwiPlace(a), flyTo: kiwiPlace(b), currency: cfg.currency, adults: 1, cabinClass: 'M',
-    adults_hold_bags: [bag], allow_self_transfer: false, ...extra,
-  }, raw)).map(it => toFare(it, { bag, from: a.airports, to: b.airports, airlines }));
+  const search = async (a, b, bag, extra) => {
+    const { onRoute, offRoute } = splitByRoute(await kiwi({
+      flyFrom: kiwiPlace(a), flyTo: kiwiPlace(b), currency: cfg.currency, adults: 1, cabinClass: 'M',
+      adults_hold_bags: [bag], allow_self_transfer: false, ...extra,
+    }, raw), a.airports, b.airports);
+    skipped.push(...offRoute);
+    return onRoute.map(it => toFare(it, { bag, from: a.airports, to: b.airports, airlines }));
+  };
   const stay = (min, max) => ({ nights_in_dst_from: min, nights_in_dst_to: max });
 
   // The fastest flights show whether the route has any non-stop at all, which saves dozens of searches when it has none.
@@ -103,6 +107,7 @@ async function fetchDestination(dest) {
   const data = { destination: dest.id, checkedAt: new Date().toISOString(), currency: cfg.currency, window: { from, to }, nights, nonstop, airlines, fares: kept, trips };
   save(`.raw/${dest.id}.json`, JSON.stringify(raw));
   save(`data/${dest.id}.json`, JSON.stringify(data).replace(/\{"price"/g, '\n$&') + '\n');
+  if (skipped.length) console.log(`${dest.id}: left out ${skipped.length} answers that use an airport not in destinations.json: ${[...new Set(skipped)].join(', ')}`);
   const low = bag => cheapest(kept.filter(f => f.bag === bag));
   const show = f => f ? `${cfg.currency} ${f.price} on ${day(f.out.dep)}` : 'none';
   console.log(`${dest.id}: ${raw.length} searches, ${kept.length} fares, non-stop ${nonstop ? 'yes' : 'no'}, cheapest ${show(low(0))}, with bag ${show(low(1))}`);

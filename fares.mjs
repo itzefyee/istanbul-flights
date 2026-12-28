@@ -67,7 +67,7 @@ export function readResult(message, currency) {
 function toLeg(leg, from, to, airlines) {
   const segs = list(leg?.segments), first = segs[0], last = segs.at(-1);
   const time = s => /^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(s) && !isNaN(Date.parse(s));
-  if (!first || !from.includes(first.from) || !to.includes(last.to)) throw new Error(`Kiwi: leg is not ${from} to ${to}`);
+  if (!first || !from.includes(first.from) || !to.includes(last.to)) throw new Error(`Kiwi: leg ${first?.from}-${last?.to} is not ${from} to ${to}`);
   if (!time(leg.departureTime) || !time(leg.arrivalTime) || !(leg.durationSeconds > 0)) throw new Error('Kiwi: leg has no valid times');
   return {
     dep: leg.departureTime.slice(0, 16), arr: leg.arrivalTime.slice(0, 16), min: Math.round(leg.durationSeconds / 60),
@@ -79,6 +79,19 @@ function toLeg(leg, from, to, airlines) {
       return [s.carrier, number, s.from, s.to];
     }),
   };
+}
+
+// Kiwi searches by city, so a few answers use an airport that is not in destinations.json, on either side
+// (for example a return that lands at SZB instead of KUL). Those are other trips: leave them out and say which.
+export function splitByRoute(itineraries, from, to) {
+  const ends = leg => [leg?.segments?.[0]?.from, leg?.segments?.at(-1)?.to];
+  const fits = (leg, a, b) => { const [x, y] = ends(leg); return a.includes(x) && b.includes(y); };
+  const onRoute = [], offRoute = [];
+  for (const it of itineraries) {
+    if (fits(it.outbound, from, to) && (!it.inbound || fits(it.inbound, to, from))) onRoute.push(it);
+    else offRoute.push([it.outbound, it.inbound].filter(Boolean).map(l => ends(l).join('-')).join(' / '));
+  }
+  return { onRoute, offRoute };
 }
 
 // bag is what was asked for (0 or 1 checked bags). included is what Kiwi says the price covers.

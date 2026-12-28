@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { compact, isNonstop, readResult, searchUrl, toFare, tripLegs, tripTotal, upcoming, validateConfig, validateData } from './fares.mjs';
+import { compact, isNonstop, readResult, searchUrl, splitByRoute, toFare, tripLegs, tripTotal, upcoming, validateConfig, validateData } from './fares.mjs';
 
 const file = p => new URL(p, import.meta.url);
 const read = p => JSON.parse(readFileSync(file(p), 'utf8'));
@@ -53,7 +53,16 @@ test('a fare is rounded and trimmed, and bad ones are refused', () => {
   assert.equal(isNonstop(f), false);
   assert.throws(() => toFare(raw(0), route), /price/);
   assert.throws(() => toFare(raw(100, undefined, 0), route), /bag/);
-  assert.throws(() => toFare(raw(100), { ...route, to: ['BUD'] }), /leg is not/);
+  assert.throws(() => toFare(raw(100), { ...route, to: ['BUD'] }), /KUL-IST is not/);
+});
+
+test('a fare that uses another airport of either city is left out, not fatal', () => {
+  const at = (it, side, i, end, code) => { it[side].segments.at(i)[end] = code; return it; };
+  const good = raw(300), wrongHome = at(raw(100), 'inbound', -1, 'to', 'SZB'), wrongAway = at(raw(100), 'outbound', -1, 'to', 'XXX');
+  const { onRoute, offRoute } = splitByRoute([wrongHome, good, wrongAway], route.from, route.to);
+  assert.deepEqual(onRoute, [good]); // IST in, SAW out: two airports of one city are fine
+  assert.deepEqual(offRoute, ['KUL-IST / SAW-SZB', 'KUL-XXX / SAW-KUL']);
+  assert.throws(() => toFare(wrongHome, route), /SAW-SZB is not/);
 });
 
 test('compact keeps the cheapest fare per day and bag choice', () => {
