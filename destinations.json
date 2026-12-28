@@ -60,6 +60,22 @@
           ]
         }
       ]
+    },
+    {
+      "id": "tokyo",
+      "city": "Tokyo",
+      "country": "Japan",
+      "airports": ["NRT", "HND"],
+      "kiwiPlace": "tokyo-japan",
+      "images": [
+        {
+          "src": "img/tokyo.jpg", "width": 1600, "height": 852,
+          "alt": "The skyscrapers of Shinjuku in Tokyo with snow-capped Mount Fuji behind them",
+          "caption": "Shinjuku and Mount Fuji.",
+          "credit": "Morio", "creditUrl": "https://commons.wikimedia.org/wiki/File:Skyscrapers_of_Shinjuku_2009_January.jpg",
+          "license": "CC BY-SA 3.0", "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/"
+        }
+      ]
     }
   ]
 }
