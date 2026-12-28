@@ -19,7 +19,7 @@ const ids = cfg.destinations.map(d => d.id);
 const saved = Object.fromEntries(ids.map(id => [id, json(`data/${id}.json`)]));
 const checked = Math.max(...Object.values(saved).map(d => Date.parse(d.checkedAt)));
 
-/* a server like GitHub Pages: a missing file gets 404.html. fake maps a path to { status, body } or 'hang'. */
+/* a server like GitHub Pages: a missing file gets 404.html. fake maps a path to { status, body }, 'hang' or 'late'. */
 let fake = {}, server, origin, chrome, profile, ws, seq = 0;
 const waiting = new Map(), listeners = new Set();
 const answer = (req, res) => {
@@ -28,7 +28,8 @@ const answer = (req, res) => {
   const f = fake[name];
   if (f === 'hang') return;
   const send = (status, type, body) => { res.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store' }); res.end(body); };
-  if (f) return send(f.status ?? 200, TYPES[extname(name)], typeof f.body === 'string' ? f.body : JSON.stringify(f.body ?? ''));
+  if (f && f !== 'late') return send(f.status ?? 200, TYPES[extname(name)], typeof f.body === 'string' ? f.body : JSON.stringify(f.body ?? ''));
+  if (f === 'late') { fake[name] = null; return setTimeout(answer, 600, req, res); }
   try { send(200, TYPES[extname(name)] ?? 'text/plain', file(name)); } catch { send(404, 'text/html', file('404.html')); }
 };
 
@@ -191,6 +192,16 @@ both('a trip on separate tickets shows its risk', async go => {
   assert.match(await p.run(`return $('.badge').innerText`), /(high|medium|lower) risk[^]*Shortest gap between two tickets is \d+h/i);
 });
 
+both('"Compare all" lands on the comparison', async go => {
+  for (const d of cfg.destinations) {
+    const p = await go('#' + d.id);
+    await p.until(READY);
+    await p.run(`$('#to-compare').click(); await new Promise(r => setTimeout(r, 300))`);
+    const top = await p.run(`return $('#compare-title').getBoundingClientRect().top`);
+    assert.ok(top >= 0 && top < 200, `${d.id}: the title is at ${top}`);
+  }
+});
+
 /* switches */
 both('every feature can be switched off, and leaves nothing behind', async go => {
   const parts = { priceTimeline: '#sky', monthlyBest: '#cheap-list', itineraries: '#trips-list', comparison: '#compare', photos: '#hero', bagWarning: '.bag-warn', splitTicketRisk: '.badge' };
@@ -270,6 +281,17 @@ both('a slow file shows placeholders, then a timeout with a way to try again', a
   fake = {};
   await p.run(`$('#notice button').click()`);
   await p.until(READY);
+});
+
+both('nothing jumps when a file arrives late', async go => {
+  for (const late of ['app.mjs', 'destinations.json', `data/${ONE}.json`, 'fonts/BarlowCondensed-Bold.woff2']) {
+    fake = { [late]: 'late' };
+    const p = await go('');
+    await p.until(READY);
+    await p.run('await document.fonts.ready; await new Promise(r => setTimeout(r, 200))');
+    const shift = await p.run(`return new Promise(r => { let sum = 0; new PerformanceObserver(l => { for (const e of l.getEntries()) sum += e.value; }).observe({ type: 'layout-shift', buffered: true }); setTimeout(() => r(sum), 100); })`);
+    assert.ok(shift < 0.05, `${late}: layout shift is ${shift}`);
+  }
 });
 
 both('missing, broken and wrong fare files each say so and offer a way on', async go => {
