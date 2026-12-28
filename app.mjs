@@ -180,7 +180,7 @@ function renderFare(f, { min, lo, hi }) {
   const { data, dest } = current;
   if (!f) return $('fare').replaceChildren(h('h3', {}, 'No fare matches'), h('p', { class: 'empty' }, `No saved fare to ${dest.city} fits these choices.`),
     button('Show all fares', () => { $('nonstop').checked = false; if (!chosenFares().length) $('bag').checked = !$('bag').checked; renderChoices(); }));
-  const verdict = f.price === min ? 'Lowest fare in the window' : f.price <= lo ? 'Cheaper than most dates' : f.price >= hi ? 'Higher than most dates' : 'Typical for this window';
+  const verdict = f.price === min ? 'Lowest fare for these choices' : f.price <= lo ? 'Cheaper than most dates' : f.price >= hi ? 'Higher than most dates' : 'Typical for this window';
   const line = (k, v, sub) => h('div', {}, h('dt', {}, k), h('dd', {}, v, [sub].flat().filter(Boolean).map(s => h('span', {}, s))));
   $('fare').replaceChildren(...[
     h('h3', {}, 'Your fare'),
