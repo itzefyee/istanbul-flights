@@ -10,7 +10,8 @@
     "comparison": true,
     "photos": true,
     "bagWarning": true,
-    "splitTicketRisk": true
+    "splitTicketRisk": true,
+    "dealScore": true
   },
   "destinations": [
     {

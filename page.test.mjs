@@ -7,7 +7,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import http from 'node:http';
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
-import { day, routeUrl, searchUrl, validateConfig, visibleConfig } from './fares.mjs';
+import { dealLabel, day, isNonstop, perDay, routeUrl, searchUrl, validateConfig, visibleConfig } from './fares.mjs';
 
 const BASE = '/istanbul-flights/'; // GitHub Pages serves the site from this folder
 const SIZES = { phone: [390, 844], desktop: [1280, 900] };
@@ -185,6 +185,34 @@ both('a fare without a checked bag says what the bag adds', async go => {
   assert.deepEqual(await p.run(`return [$('#bag').checked, seen('.bag-warn'), document.activeElement.id]`), [true, false, 'bag']);
 });
 
+both('the price label compares only fares with the same choices, and keeps its room when there is none', async go => {
+  const p = await go('#' + ONE);
+  await p.until(READY);
+  const look = q => q.run(`return { text: $('.deal').textContent, height: $('.deal').getBoundingClientRect().height, fits: $('.deal').scrollHeight <= $('.deal').clientHeight, date: $('.day[aria-pressed=true]').dataset.d }`);
+  let height, labels = 0;
+  for (const [bag, direct] of [[1, true], [1, false], [0, false], [0, true]]) {
+    await p.run(`if ($('#bag').checked !== ${!!bag}) $('#bag').click(); if ($('#nonstop').checked !== ${direct}) $('#nonstop').click(); $('#jump').click()`);
+    const group = perDay(saved[ONE].fares.filter(f => f.bag === bag && (!direct || isNonstop(f))));
+    for (const at of [null, 0, 9999]) {
+      if (at !== null) await p.run(`$('#sky-input').value = ${at}; $('#sky-input').dispatchEvent(new Event('input'))`);
+      const now = await look(p);
+      assert.equal(now.text, dealLabel(group.find(f => day(f.out.dep) === now.date), group) ?? '');
+      assert.ok(now.fits, 'the label is cut off');
+      assert.equal(now.height, height ??= now.height);
+      if (now.text) labels++;
+    }
+  }
+  assert.ok(labels > 0, 'the test needs a date with a label');
+
+  const few = structuredClone(saved[ONE]), days = [...new Set(few.fares.map(f => day(f.out.dep)))].slice(0, 13);
+  few.fares = few.fares.filter(f => days.includes(day(f.out.dep)));
+  fake = { [`data/${ONE}.json`]: { body: few } };
+  const q = await go('#' + ONE);
+  await q.until(READY);
+  const none = await look(q);
+  assert.deepEqual([none.text, none.height], ['', height]);
+});
+
 both('a trip on separate tickets shows its risk', async go => {
   const d = cfg.destinations.find(d => d.trips.length);
   const p = await go('#' + d.id);
@@ -204,7 +232,7 @@ both('"Compare all" lands on the comparison', async go => {
 
 /* switches */
 both('every feature can be switched off, and leaves nothing behind', async go => {
-  const parts = { priceTimeline: '#sky', monthlyBest: '#cheap-list', itineraries: '#trips-list', comparison: '#compare', photos: '#hero', bagWarning: '.bag-warn', splitTicketRisk: '.badge' };
+  const parts = { priceTimeline: '#sky', monthlyBest: '#cheap-list', itineraries: '#trips-list', comparison: '#compare', photos: '#hero', bagWarning: '.bag-warn', splitTicketRisk: '.badge', dealScore: '.deal' };
   const trip = cfg.destinations.find(d => d.trips.length).id;
   const look = async () => {
     const p = await go('#' + trip);

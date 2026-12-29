@@ -1,5 +1,5 @@
 import {
-  addDays, bagGap, cheapest, day, idFromHash, isNonstop, localTime, nightsBetween, perDay, perMonth, routeUrl, searchUrl, settings, splitRisk, stops, tripLegs, tripTotal, upcoming,
+  addDays, bagGap, cheapest, day, dealLabel, idFromHash, isNonstop, localTime, nightsBetween, perDay, perMonth, routeUrl, searchUrl, settings, splitRisk, stops, tripLegs, tripTotal, upcoming,
   validateConfig, validateData, visibleConfig,
 } from './fares.mjs';
 
@@ -132,7 +132,7 @@ function renderPicker() {
   $('next').disabled = index >= all.length - per;
   $('jump').disabled = !best.size;
   if (on('priceTimeline')) renderSky(best, tier, prices);
-  renderFare(best.get(selected), { min, lo, hi });
+  renderFare(best.get(selected), { min, lo, hi }, [...best.values()]);
 }
 
 // The whole search window as one row of bars. The slider on top moves the selected date.
@@ -176,7 +176,7 @@ function bagWarning(f) {
   return h('div', { class: 'bag-warn' }, h('strong', {}, 'No checked bag in this price. '), text, bagged && button('Show fares with a bag', () => { $('bag').checked = true; renderChoices(); $('bag').focus(); }));
 }
 
-function renderFare(f, { min, lo, hi }) {
+function renderFare(f, { min, lo, hi }, fares) {
   const { data, dest } = current;
   if (!f) return $('fare').replaceChildren(h('h3', {}, 'No fare matches'), h('p', { class: 'empty' }, `No saved fare to ${dest.city} fits these choices.`),
     button('Show all fares', () => { $('nonstop').checked = false; if (!chosenFares().length) $('bag').checked = !$('bag').checked; renderChoices(); }));
@@ -184,7 +184,8 @@ function renderFare(f, { min, lo, hi }) {
   const line = (k, v, sub) => h('div', {}, h('dt', {}, k), h('dd', {}, v, [sub].flat().filter(Boolean).map(s => h('span', {}, s))));
   $('fare').replaceChildren(...[
     h('h3', {}, 'Your fare'),
-    h('div', {}, h('div', { class: 'big' }, h('small', {}, cfg.currency), num(f.price)), h('div', { class: 'verdict-line' }, verdict)),
+    h('div', {}, h('div', { class: 'big' }, h('small', {}, cfg.currency), num(f.price)), h('div', { class: 'verdict-line' }, verdict),
+      on('dealScore') && h('div', { class: 'deal' }, dealLabel(f, fares))),
     h('dl', {},
       line('Out', longDate(f.out.dep), [legText(f.out), `${numbers(f.out)} · ${stopText(f.out)} · ${hours(f.out.min)}`]),
       line('Back', longDate(f.back.dep), [legText(f.back), `${numbers(f.back)} · ${stopText(f.back)} · ${hours(f.back.min)}`]),

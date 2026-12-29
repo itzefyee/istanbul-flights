@@ -2,7 +2,7 @@
 
 const list = v => Array.isArray(v) ? v : [];
 const isNights = v => Array.isArray(v) && v.length === 2 && v.every(n => Number.isInteger(n) && n > 0) && v[0] <= v[1];
-export const FEATURES = ['priceTimeline', 'monthlyBest', 'itineraries', 'comparison', 'photos', 'bagWarning', 'splitTicketRisk'];
+export const FEATURES = ['priceTimeline', 'monthlyBest', 'itineraries', 'comparison', 'photos', 'bagWarning', 'splitTicketRisk', 'dealScore'];
 const isDays = v => Number.isInteger(v) && v > 0 && v <= 330;
 
 export function validateConfig(cfg) {
@@ -138,6 +138,19 @@ export function cheapestBy(fares, keyOf) {
 }
 export const perDay = fares => cheapestBy(fares, f => day(f.out.dep));
 export const perMonth = fares => cheapestBy(fares, f => f.out.dep.slice(0, 7));
+
+// The share of these fares that cost more than this one, 0 to 100, rounded down so that it never claims too much.
+export const percentile = (fare, fares) => fares.length ? Math.floor(100 * fares.filter(f => f.price > fare.price).length / fares.length) : 0;
+
+// How a fare compares with the other dates in the search window. Pass only fares with the same bag and non-stop choice.
+// Null when there are too few dates to compare, or when no date costs more.
+// shortcut: compares dates inside one search only, add "against the usual for this month" when a departure month has
+// 8 or more snapshots across 8 or more weeks in data/history.
+const MIN_DAYS = 14;
+export function dealLabel(fare, fares) {
+  const days = perDay(fares), share = percentile(fare, days);
+  return days.length >= MIN_DAYS && share > 0 ? `Cheaper than ${share}% of the ${days.length} priced dates in this window` : null;
+}
 
 // What the page needs: for each day and bag choice, the cheapest fare and the cheapest non-stop fare.
 export function compact(fares) {

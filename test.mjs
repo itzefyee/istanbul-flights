@@ -2,8 +2,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
-import { FEATURES, bagGap, compact, idFromHash, isNonstop, readResult, searchUrl, splitByRoute, splitRisk, toFare, tripLegs, tripTotal, upcoming, validateConfig, validateData, visibleConfig } from './fares.mjs';
+import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { FEATURES, addDays, bagGap, compact, dealLabel, idFromHash, isNonstop, percentile, readResult, searchUrl, splitByRoute, splitRisk, toFare, tripLegs, tripTotal, upcoming, validateConfig, validateData, visibleConfig } from './fares.mjs';
 
 const file = p => new URL(p, import.meta.url);
 const read = p => JSON.parse(readFileSync(file(p), 'utf8'));
@@ -128,13 +131,148 @@ test('links are dated searches', () => {
     'https://www.kiwi.com/en/search/results/kuala-lumpur-malaysia/istanbul-turkey/2027-01-10/2027-01-17/?currency=MYR&sortBy=price&bags=0.1-');
 });
 
-test('a failed or empty fetch exits with an error and keeps the old file', () => {
-  const old = existsSync(file('data/istanbul.json')) && readFileSync(file('data/istanbul.json'), 'utf8');
+test('a percentile is the share of dates that cost more, rounded down', () => {
+  const fares = [100, 200, 200, 300].map(p => fare(p));
+  assert.deepEqual(fares.map(f => percentile(f, fares)), [75, 25, 25, 0]); // the same price is not cheaper
+  assert.equal(percentile(fares[0], [100, 200, 300].map(p => fare(p))), 66);
+  assert.equal(percentile(fares[0], []), 0);
+});
+
+test('a price label needs 14 priced dates and a price that beats another date', () => {
+  const dates = (n, price) => Array.from({ length: n }, (_, i) => fare(price(i), addDays('2027-01-01', i) + 'T09:00'));
+  const some = dates(20, i => 100 + i);
+  assert.equal(dealLabel(some[0], some), 'Cheaper than 95% of the 20 priced dates in this window');
+  assert.equal(dealLabel(some[19], some), null); // the highest fare beats nothing
+  assert.equal(dealLabel(some[0], some.slice(0, 14)), 'Cheaper than 92% of the 14 priced dates in this window');
+  assert.equal(dealLabel(some[0], some.slice(0, 13)), null);
+  assert.equal(dealLabel(some[0], some.slice(0, 1)), null);
+  assert.equal(dealLabel(some[0], []), null);
+  const flat = dates(20, () => 100);
+  assert.equal(dealLabel(flat[0], flat), null); // every date ties
+  const oneDay = Array.from({ length: 20 }, (_, i) => fare(100 + i));
+  assert.equal(dealLabel(oneDay[0], oneDay), null); // 20 fares, but one date
+});
+
+/* fetching: always in a copy of the project and with a fake Kiwi, so no test calls Kiwi or touches the real cache, history or fares */
+const COPIED = ['fetch-fares.mjs', 'fares.mjs', 'destinations.json', 'data/tokyo.json'];
+async function project(t) {
+  const dir = mkdtempSync(join(tmpdir(), 'fares-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  for (const f of COPIED) cpSync(file(f), join(dir, f));
+  const mod = await import(pathToFileURL(join(dir, 'fetch-fares.mjs')));
+  const cache = join(dir, '.raw/cache'), dest = validateConfig(config()).destinations.find(d => d.id === 'tokyo');
+  const text = p => existsSync(join(dir, p)) ? readFileSync(join(dir, p), 'utf8') : null;
+  // One fetch of Tokyo with a clock that only moves when the script waits.
+  const clock = { at: Date.parse('2027-01-01T00:00:00Z') };
+  const run = (call, extra) => mod.fetchDestination(dest, mod.makeKiwi({ call, now: () => clock.at, sleep: async ms => { clock.at += ms; }, log: () => {}, ...extra }));
+  return { dir, mod, cache, clock, run, text, files: () => existsSync(cache) ? readdirSync(cache) : [] };
+}
+const reply = (args, itineraries) => ({ result: { structuredContent: { currency: args.currency, itineraries } } });
+const wentWrong = { result: { structuredContent: { currency: null, itineraries: [], error: 'Something went wrong.' } } };
+const iso = d => d.split('/').reverse().join('-');
+const toTokyo = args => {
+  const it = raw(1000 + args.adults_hold_bags[0], iso(args.departureDate) + 'T09:00', args.adults_hold_bags[0]);
+  it.outbound.segments.at(-1).to = it.inbound.segments[0].from = 'NRT';
+  return reply(args, [it]);
+};
+
+test('a fetch that fails part way keeps its answers, and the next run asks only for the rest', async t => {
+  const p = await project(t), before = p.text('data/tokyo.json'), asked = [];
+  const FAILS_AT = 10;
+  await assert.rejects(p.run(async args => { asked.push(JSON.stringify(args)); return asked.length < FAILS_AT ? toTokyo(args) : wentWrong; }), /went wrong/);
+  const good = asked.slice(0, FAILS_AT - 1);
+  assert.equal(new Set(asked.slice(FAILS_AT - 1)).size, 1); // it stops at the search that failed
+  assert.equal(p.files().length, FAILS_AT - 1); // "Something went wrong" is never cached
+  assert.equal(p.text('data/tokyo.json'), before);
+  assert.equal(p.text('data/history/tokyo.csv'), null);
+
+  const second = [];
+  const all = await p.run(async args => { second.push(JSON.stringify(args)); return toTokyo(args); });
+  assert.equal(second.length, all.searches - good.length);
+  assert.ok(second.length > 0 && !second.some(a => good.includes(a)));
+  assert.equal(JSON.parse(p.text('.raw/tokyo.json')).length, all.searches); // reused answers can still be traced
+  validateData(JSON.parse(p.text('data/tokyo.json')), config().destinations.find(d => d.id === 'tokyo'), 'MYR');
+  // Fares are as old as the oldest answer in them, not as new as the last run.
+  assert.equal(JSON.parse(p.text('data/tokyo.json')).checkedAt, '2027-01-01T00:00:00.000Z');
+});
+
+test('the cache is reused for 12 hours, and not when it is old, damaged or refused with --fresh', async t => {
+  const p = await project(t);
+  let calls = 0;
+  const call = async args => { calls++; return toTokyo(args); };
+  const count = async extra => { calls = 0; const r = await p.run(call, extra); return [calls, r.searches]; };
+  const [first, searches] = await count();
+  assert.equal(first, searches);
+  assert.deepEqual(await count(), [0, searches]);
+  assert.deepEqual(await count({ fresh: true }), [searches, searches]);
+
+  const bad = ['', '{"at":', 'null', '[]', '{}'], names = p.files();
+  bad.forEach((body, i) => writeFileSync(join(p.cache, names[i]), body));
+  const edit = (i, change) => { const f = join(p.cache, names[i]), c = JSON.parse(readFileSync(f, 'utf8')); change(c); writeFileSync(f, JSON.stringify(c)); };
+  edit(5, c => { c.itineraries = [null]; });
+  edit(6, c => { c.itineraries[0].price = 'x'; });
+  edit(7, c => { c.at = '2099-01-01T00:00:00Z'; }); // from the future
+  assert.deepEqual(await count(), [bad.length + 3, searches]);
+  assert.deepEqual(await count(), [0, searches]); // and the damaged ones are repaired
+
+  p.clock.at += 12 * 36e5;
+  assert.deepEqual(await count(), [searches, searches]);
+});
+
+test('an answer with a fare that cannot be read is not cached', async t => {
+  const p = await project(t);
+  await assert.rejects(p.run(async args => { const r = toTokyo(args); r.result.structuredContent.itineraries[0].price = 0; return r; }), /valid price/);
+  assert.deepEqual(p.files(), []);
+});
+
+test('waits double from 3 to 60 seconds, and a search gives up within 15 minutes', async t => {
+  const p = await project(t), waits = [];
+  let calls = 0;
+  const kiwi = random => p.mod.makeKiwi({ call: async () => { calls++; throw new Error('Kiwi: HTTP 429'); }, now: () => p.clock.at, sleep: async ms => { waits.push(ms); p.clock.at += ms; }, random, log: () => {} });
+  const start = p.clock.at;
+  await assert.rejects(kiwi(() => 1).search({ currency: 'MYR' }, x => x), /HTTP 429 \(after \d+ tries/);
+  assert.deepEqual(waits.slice(0, 7), [3000, 6000, 12000, 24000, 48000, 60000, 60000]);
+  assert.equal(calls, waits.length + 1);
+  const spent = p.clock.at - start;
+  assert.ok(spent <= 9e5 && spent > 9e5 - 6e4, String(spent));
+  waits.length = 0;
+  await assert.rejects(kiwi(() => 0).search({ currency: 'MYR' }, x => x));
+  assert.deepEqual(waits.slice(0, 2), [2400, 4800]); // jitter only shortens a wait
+});
+
+test('each new set of prices is added to the history once', async t => {
+  const p = await project(t), call = async args => toTokyo(args);
+  await p.run(call);
+  const one = p.text('data/history/tokyo.csv'), fares = JSON.parse(p.text('data/tokyo.json')).fares;
+  const lines = one.trimEnd().split('\n');
+  assert.equal(lines[0], 'checkedAt,departure,bag,nonstop,price');
+  assert.deepEqual(lines.slice(1), fares.map(f => `2027-01-01T00:00:00.000Z,${f.out.dep.slice(0, 10)},${f.bag},${+isNonstop(f)},${f.price}`));
+  await p.run(call); // all from the cache: the same prices, not a second snapshot
+  assert.equal(p.text('data/history/tokyo.csv'), one);
+  p.clock.at += 7 * 864e5;
+  await p.run(call);
+  const two = p.text('data/history/tokyo.csv');
+  assert.ok(two.startsWith(one));
+  assert.equal(two.trimEnd().split('\n').length, 1 + 2 * fares.length);
+});
+
+test('the command: a failed or empty fetch exits with an error and keeps the old file', async t => {
+  const p = await project(t), old = p.text('data/tokyo.json');
+  const cli = (body, ...args) => {
+    // Waiting takes no time, but the clock still moves.
+    const stub = `let skew=0;const now=Date.now;Date.now=()=>now()+skew;globalThis.setTimeout=(f,ms)=>{skew+=ms;return setImmediate(f)};globalThis.fetch=async()=>new Response('data: {"result":{"structuredContent":${body}}}')`;
+    return spawnSync(process.execPath, ['--import', 'data:text/javascript,' + encodeURIComponent(stub), 'fetch-fares.mjs', ...args], { cwd: p.dir, encoding: 'utf8' });
+  };
   for (const [body, message] of [['{"error":"Something went wrong.","itineraries":[]}', /went wrong/], ['{"currency":"MYR","itineraries":[]}', /no fares/]]) {
-    const stub = `globalThis.setTimeout=(f,ms)=>setImmediate(f);globalThis.fetch=async()=>new Response('data: {"result":{"structuredContent":${body}}}')`;
-    const run = spawnSync(process.execPath, ['--import', 'data:text/javascript,' + encodeURIComponent(stub), 'fetch-fares.mjs', 'istanbul'], { cwd: new URL('.', import.meta.url), encoding: 'utf8' });
+    const run = cli(body, 'tokyo');
     assert.equal(run.status, 1);
     assert.match(run.stderr, message);
   }
-  assert.equal(existsSync(file('data/istanbul.json')) && readFileSync(file('data/istanbul.json'), 'utf8'), old);
+  for (const args of [[], ['atlantis'], ['tokyo', '--frsh'], ['--fresh']]) {
+    const run = cli('{}', ...args);
+    assert.equal(run.status, 1);
+    assert.match(run.stderr, /^Usage: /);
+  }
+  assert.equal(p.text('data/tokyo.json'), old);
+  assert.equal(p.text('data/history/tokyo.csv'), null);
 });

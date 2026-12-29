@@ -5,7 +5,7 @@ There is no build step and no dependency to install.
 
 - `destinations.json` is the only place where the origin, currency, dates, destinations and features are set.
 - `index.html` and `app.mjs` are the one page that shows any destination.
-- `fetch-fares.mjs` gets fares from Kiwi.com and writes `data/<id>.json`.
+- `fetch-fares.mjs` gets fares from Kiwi.com, writes `data/<id>.json` and adds the prices to `data/history/<id>.csv`.
 - `fares.mjs` holds the rules that the page, the script and the tests share.
 - `404.html` is what GitHub Pages shows for a missing address.
 
@@ -71,9 +71,16 @@ A missing switch means on.
 | `photos` | All photos |
 | `bagWarning` | What a checked bag adds, when the chosen fare has none |
 | `splitTicketRisk` | The risk badge on trips with separate tickets |
+| `dealScore` | How many of the other dates cost more than the chosen one |
 
 The risk badge uses the shortest time between two tickets.
 Under 6 hours is high, under 24 hours or a change of airport is medium, anything else is lower.
+
+The price label, for example "Cheaper than 85% of the 76 priced dates in this window", compares dates inside the current search only.
+It uses the cheapest fare of each date, and only fares with the same bag and non-stop choice.
+A date with the same price does not count as more expensive.
+There is no label when fewer than 14 dates have a price, or when no date costs more.
+It does not say whether a price is good for the time of year, because there is not enough price history yet.
 
 ## Refresh fares
 
@@ -82,13 +89,31 @@ You need Node.js 20 or newer.
 ```sh
 node fetch-fares.mjs istanbul
 node fetch-fares.mjs all
+node fetch-fares.mjs istanbul --fresh
 ```
 
 - The search window starts today, in the origin's time zone, and runs for `windowDays`.
 - If any search fails or nothing is found, the old file is kept and the script exits with an error.
+- Every good answer is kept in `.raw/cache/` for 12 hours.
+  After a failure, run it again without `--fresh`: it asks Kiwi only for the searches that are missing.
+  A run on the next day covers other dates, so it starts again.
+- `--fresh` ignores the saved answers and asks for everything again.
+- After a failed search the script waits 3 seconds, then twice as long each time, up to 60 seconds.
+  It gives up on a search after 15 minutes.
+- "Checked on" is the time of the oldest answer used, so reused answers never look newer than they are.
 - Raw Kiwi answers are saved in `.raw/`, which Git ignores, so a price can be traced to its source.
 - Expect about 7 to 15 minutes per destination, because Kiwi slows down fast callers.
 - The page hides flights that have already left, and warns when fares are more than 14 days old.
+
+### Price history
+
+After each successful fetch, the saved fares are added to `data/history/<id>.csv`, with the columns `checkedAt,departure,bag,nonstop,price`.
+`bag` and `nonstop` are 1 for yes and 0 for no.
+A run that only reused saved answers adds nothing.
+Commit these files, because older prices cannot be fetched again.
+
+The page does not use the history yet.
+Add "against the usual for this month" to the price label only when a departure month has 8 or more snapshots across 8 or more weeks.
 
 ## Test
 
@@ -96,7 +121,8 @@ node fetch-fares.mjs all
 node --test test.mjs page.test.mjs
 ```
 
-- `test.mjs` checks the rules, the configuration and the saved fares.
+- `test.mjs` checks the rules, the configuration, the saved fares and the fetch script.
+  It uses a fake Kiwi in a temporary copy of the project, so it never calls Kiwi or changes your files.
 - `page.test.mjs` opens the real page in headless Chrome at phone and desktop size, and forces the loading, empty, error, offline and not-found states.
   It needs Node.js 22 or newer and an installed Chrome.
 - `.github/workflows/test.yml` runs both on GitHub for every push and pull request.
@@ -122,7 +148,7 @@ Checked on 28 December 2026.
 - Each search returns at most 15 fares.
 - When it is throttling, it answers "Something went wrong." with 0 results.
   That is a failure, not "no flights", and the script treats it that way.
-  The same search often works a few seconds later, so the script sends one at a time and keeps trying.
+  The same search often works a few seconds later, so the script sends one at a time and keeps trying, with growing waits.
 - Its short booking links (`kiwi.com/u/...`) stop working.
   Every November link that was tried in late December returned 404, so the site links to a dated search instead.
 - A browser can call it directly from GitHub Pages, as long as the request has no `Mcp-Session-Id` header.
