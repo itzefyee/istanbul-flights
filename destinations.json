@@ -1,0 +1,94 @@
+{
+  "origin": { "city": "Kuala Lumpur", "airports": ["KUL"], "kiwiPlace": "kuala-lumpur-malaysia", "timeZone": "Asia/Kuala_Lumpur" },
+  "currency": "MYR",
+  "windowDays": 120,
+  "nights": [7, 8],
+  "features": {
+    "priceTimeline": true,
+    "monthlyBest": true,
+    "itineraries": true,
+    "comparison": true,
+    "photos": true,
+    "bagWarning": true,
+    "splitTicketRisk": true,
+    "dealScore": true
+  },
+  "destinations": [
+    {
+      "id": "istanbul",
+      "enabled": true,
+      "city": "Istanbul",
+      "country": "Turkey",
+      "airports": ["IST", "SAW"],
+      "kiwiPlace": "istanbul-turkey",
+      "images": [
+        {
+          "src": "img/panorama.jpg", "width": 1600, "height": 892, "small": "img/panorama-1080.webp",
+          "alt": "Istanbul from Galata Tower at dusk: the Golden Horn, Galata Bridge and the Hagia Sophia and Blue Mosque skyline",
+          "caption": "Golden Horn, Galata Bridge and the old city from Galata Tower.",
+          "credit": "Juraj Patekar", "creditUrl": "https://commons.wikimedia.org/wiki/File:Istanbul_panorama_(16293921746).jpg",
+          "license": "CC BY 2.0", "licenseUrl": "https://creativecommons.org/licenses/by/2.0/"
+        },
+        {
+          "src": "img/night.jpg", "width": 1400, "height": 873, "small": "img/night-1080.webp",
+          "alt": "Yeni Mosque and Galata Bridge lit up at night, seen from Galata Tower",
+          "caption": "Yeni Mosque and Galata Bridge at night.",
+          "credit": "Juraj Patekar", "creditUrl": "https://commons.wikimedia.org/wiki/File:Istanbul_at_night_(16193962812).jpg",
+          "license": "CC BY 2.0", "licenseUrl": "https://creativecommons.org/licenses/by/2.0/"
+        },
+        {
+          "src": "img/skyline.jpg", "width": 1600, "height": 567, "small": "img/skyline-1080.webp",
+          "alt": "The Bosphorus with ferries and the modern Istanbul skyline",
+          "caption": "The Bosphorus and the modern skyline.",
+          "credit": "Ben Morlok", "creditUrl": "https://commons.wikimedia.org/wiki/File:Istanbul_Skyline.jpg",
+          "license": "CC BY-SA 2.0", "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0/"
+        }
+      ]
+    },
+    {
+      "id": "budapest",
+      "enabled": true,
+      "city": "Budapest",
+      "country": "Hungary",
+      "airports": ["BUD"],
+      "kiwiPlace": "budapest-hungary",
+      "images": [
+        {
+          "src": "img/budapest.jpg", "width": 1600, "height": 1064, "small": "img/budapest-1080.webp",
+          "alt": "The green Liberty Bridge over the Danube in Budapest on a sunny day",
+          "caption": "Liberty Bridge and the Danube.",
+          "credit": "Jakub Hałun", "creditUrl": "https://commons.wikimedia.org/wiki/File:20190502_Most_Wolno%C5%9Bci_w_Budapeszcie_1708_2155_DxO.jpg",
+          "license": "CC BY-SA 4.0", "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
+        }
+      ],
+      "trips": [
+        {
+          "id": "via-istanbul",
+          "title": "Via Istanbul on separate tickets",
+          "stops": [
+            { "place": "istanbul", "nights": 1 },
+            { "place": "budapest", "nights": 5 },
+            { "place": "istanbul", "nights": 1 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tokyo",
+      "enabled": true,
+      "city": "Tokyo",
+      "country": "Japan",
+      "airports": ["NRT", "HND"],
+      "kiwiPlace": "tokyo-japan",
+      "images": [
+        {
+          "src": "img/tokyo.jpg", "width": 1600, "height": 852, "small": "img/tokyo-1080.webp",
+          "alt": "The skyscrapers of Shinjuku in Tokyo with snow-capped Mount Fuji behind them",
+          "caption": "Shinjuku and Mount Fuji.",
+          "credit": "Morio", "creditUrl": "https://commons.wikimedia.org/wiki/File:Skyscrapers_of_Shinjuku_2009_January.jpg",
+          "license": "CC BY-SA 3.0", "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/"
+        }
+      ]
+    }
+  ]
+}

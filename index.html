@@ -1,14 +1,24 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>KUL to Istanbul, Nov 2026 to Apr 2027 - round trip fares in MYR</title>
-<meta name="description" content="Cheapest direct KUL-IST return fares for 7-8 night stays, searched 16 Nov 2026. Turkish Airlines flies non-stop from MYR 1,925 with a checked bag included.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<title>Return fares, itineraries and destination comparison</title>
+<meta name="description" content="Compare return fares, multi-stop itineraries and destinations side by side. Every price shows the date it was checked.">
+<link rel="icon" href="data:,">
+<link rel="modulepreload" href="app.mjs">
+<link rel="modulepreload" href="fares.mjs">
+<link rel="preload" href="destinations.json" as="fetch" crossorigin>
+<link rel="preload" href="fonts/BarlowCondensed-Bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/Barlow-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+@font-face{font-family:"Barlow";font-weight:400;font-display:swap;src:url(fonts/Barlow-Regular.woff2) format("woff2")}
+@font-face{font-family:"Barlow";font-weight:600;font-display:swap;src:url(fonts/Barlow-SemiBold.woff2) format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-weight:600;font-display:swap;src:url(fonts/BarlowCondensed-SemiBold.woff2) format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-weight:700;font-display:swap;src:url(fonts/BarlowCondensed-Bold.woff2) format("woff2")}
+/* Arial, resized to the same width and height, so nothing moves when the real fonts arrive */
+@font-face{font-family:"Barlow Fallback";src:local("Arial"),local("Arial"),local("Liberation Sans");size-adjust:96.1%;ascent-override:104.1%;descent-override:20.8%;line-gap-override:0%}
+@font-face{font-family:"Barlow Condensed Fallback";src:local("Arial Bold"),local("Arial"),local("Liberation Sans");size-adjust:68.2%;ascent-override:146.7%;descent-override:29.3%;line-gap-override:0%}
 :root{
   --yellow:#ffc72c;
   --yellow-deep:#e3a800;
@@ -19,12 +29,12 @@
   --white:#fff;
   --warn:#a3361c;
   --ok:#1f6a45;
-  --display:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
-  --body:"Barlow",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --display:"Barlow Condensed","Barlow Condensed Fallback",Arial,sans-serif;
+  --body:"Barlow","Barlow Fallback",system-ui,-apple-system,"Segoe UI",sans-serif;
   --ease:cubic-bezier(.16,1,.3,1);
 }
 *{box-sizing:border-box}
-html{scroll-behavior:smooth;scrollbar-color:var(--ink) var(--ground)}
+html{scrollbar-color:var(--ink) var(--ground)}
 body{margin:0;background:var(--ground);color:var(--ink);font:400 1.0625rem/1.55 var(--body);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
 ::selection{background:var(--ink);color:var(--yellow)}
 ::-webkit-scrollbar{width:12px;height:12px}
@@ -38,13 +48,16 @@ a:hover{text-decoration-thickness:2px}
 
 /* masthead: the yellow field */
 header{background:var(--yellow);border-bottom:6px solid var(--ink)}
-.top{display:flex;justify-content:space-between;gap:1rem;align-items:center;padding:1rem 0;font:600 .9rem/1 var(--display);letter-spacing:.14em;text-transform:uppercase}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:1rem;align-items:center;padding:1rem 0;font:600 .9rem/1 var(--display);letter-spacing:.14em;text-transform:uppercase}
 .top span:last-child{font-variant-numeric:tabular-nums}
 h1{font:700 clamp(3.2rem,11vw,7rem)/.88 var(--display);letter-spacing:-.01em;text-transform:uppercase;margin:clamp(1.5rem,5vw,3.5rem) 0 1.25rem;text-wrap:balance}
-h1 .arrow{display:inline-block;margin:0 .12em;transform:translateY(-.04em)}
-.lede{max-width:40rem;font-size:clamp(1.15rem,2.2vw,1.4rem);line-height:1.4;margin:0 0 clamp(2rem,5vw,3.5rem);font-weight:500}
-.params{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5rem,1fr));border-top:2px solid var(--ink)}
-.params div{padding:.9rem 1rem .9rem 0}
+h1 .arrow{height:.5em;width:auto;margin:0 .2em 0 0;vertical-align:.09em}
+.lede{max-width:40rem;font-size:clamp(1.15rem,2.2vw,1.4rem);line-height:1.4;margin:0 0 clamp(2rem,5vw,3.5rem);text-wrap:pretty;min-height:4.2em}
+/* the text arrives after the page, so its room is kept free and nothing below it jumps */
+@media(max-width:34rem){.lede{min-height:5.6em}.top{flex-direction:column;align-items:flex-start;gap:.5rem;font-size:.8rem;letter-spacing:.06em}#checked{min-height:1em}}
+.params{display:flex;justify-content:space-between;gap:0 2rem;margin:0;padding-bottom:1.25rem;border-top:2px solid var(--ink);min-height:5.85rem}
+.params div{padding:.9rem 0}
+@media(max-width:48rem){.params{display:grid;grid-template-columns:1fr 1fr;min-height:14.75rem}.wide-p{grid-column:1/-1}}
 .params dt{font:600 .8rem/1 var(--display);letter-spacing:.14em;text-transform:uppercase;margin-bottom:.35rem}
 .params dd{margin:0;font:600 1.35rem/1.1 var(--display);letter-spacing:.01em}
 
@@ -54,23 +67,6 @@ h3{font:600 1.5rem/1.1 var(--display);margin:0 0 .5rem;text-transform:uppercase;
 p{margin:0 0 1rem;max-width:65ch}
 .small{font-size:.95rem;color:var(--ink-2)}
 
-/* finding */
-.finding{display:grid;grid-template-columns:minmax(0,1fr);gap:2rem}
-.stamp{display:inline-block;background:var(--ink);color:var(--yellow);font:700 1rem/1 var(--display);letter-spacing:.16em;text-transform:uppercase;padding:.55rem .8rem;margin-bottom:1rem}
-
-/* pick */
-.pick{background:var(--ink);color:var(--white);padding:clamp(1.5rem,4vw,2.75rem);display:grid;gap:2rem;grid-template-columns:minmax(0,1fr)}
-@media(min-width:56rem){.pick{grid-template-columns:minmax(0,18rem) minmax(0,1fr);gap:3rem}}
-.pick .price{font:700 clamp(4rem,9vw,6rem)/.85 var(--display);color:var(--yellow);letter-spacing:-.01em}
-.pick .price small{font-size:.35em;letter-spacing:.08em;margin-right:.3em;color:var(--white)}
-.pick .meta{margin-top:1rem;color:#d9d8cf;font-size:.98rem}
-.pick h3{color:var(--yellow)}
-.legs{list-style:none;margin:0 0 1.5rem;padding:0;border-top:1px solid #55534a}
-.legs li{display:grid;grid-template-columns:5.5rem 1fr auto;gap:.5rem 1rem;padding:.7rem 0;border-bottom:1px solid #55534a;align-items:baseline}
-.legs .fn{font:600 1.15rem/1 var(--display);letter-spacing:.06em;color:var(--yellow)}
-.legs .rt{font-weight:500}
-.legs .tm{font-size:.92rem;color:#d9d8cf;text-align:right}
-@media(max-width:34rem){.legs li{grid-template-columns:1fr;gap:.15rem}.legs .tm{text-align:left}}
 .btn{display:inline-flex;align-items:center;gap:.6rem;background:var(--yellow);color:var(--ink);font:700 1.15rem/1 var(--display);letter-spacing:.1em;text-transform:uppercase;text-decoration:none;padding:1rem 1.4rem;border:2px solid var(--yellow);transition:background .25s var(--ease),color .25s var(--ease),transform .25s var(--ease)}
 .btn:hover{background:var(--ink);color:var(--yellow);border-color:var(--yellow)}
 .btn:active{transform:translateY(1px)}
@@ -82,46 +78,13 @@ table{width:100%;border-collapse:collapse;min-width:44rem}
 caption{text-align:left;padding:.9rem 1rem;font:600 .95rem/1.3 var(--body);color:var(--ink-2)}
 th,td{padding:.85rem 1rem;text-align:left;vertical-align:top;border-top:1px solid var(--rule)}
 thead th{font:600 .82rem/1 var(--display);letter-spacing:.14em;text-transform:uppercase;border-top:0;background:var(--ground);white-space:nowrap}
-td.num,th.num{text-align:right;white-space:nowrap}
-td.price{font:700 1.6rem/1 var(--display);letter-spacing:.01em}
 tbody tr{transition:background .2s var(--ease)}
 tbody tr:hover{background:#fff7dc}
-.tag{display:inline-block;font:600 .78rem/1 var(--display);letter-spacing:.12em;text-transform:uppercase;padding:.3rem .45rem;border:1.5px solid var(--ink);margin-bottom:.35rem}
-.tag.ok{background:var(--yellow)}
-.tag.risk{border-color:var(--warn);color:var(--warn)}
-.route{font-weight:600}
 .sub{display:block;font-size:.9rem;color:var(--ink-2)}
-.bag-in{color:var(--ok);font-weight:600}
-.bag-add{color:var(--warn);font-weight:600}
-.link{font:700 1rem/1 var(--display);letter-spacing:.1em;text-transform:uppercase;white-space:nowrap}
-
-/* tools */
-.tools{display:grid;gap:0;border-top:3px solid var(--ink)}
-.tool{display:grid;gap:.4rem 2rem;padding:1.25rem 0;border-bottom:1px solid var(--rule)}
-@media(min-width:48rem){.tool{grid-template-columns:14rem 1fr}}
-.tool h3{margin:0}
-.tool p{margin:0 0 .5rem}
-.verdict{font:600 .85rem/1 var(--display);letter-spacing:.14em;text-transform:uppercase}
-
-.notes{padding:0;margin:0;list-style:none;display:grid;gap:1rem;max-width:65ch}
-.notes li{padding-left:1.25rem;position:relative}
-.notes li::before{content:"";position:absolute;left:0;top:.7em;width:.6rem;height:2px;background:var(--ink)}
-
-.refs{columns:1;padding:0;margin:0;list-style:none}
-@media(min-width:56rem){.refs{columns:2;column-gap:3rem}}
-.refs li{break-inside:avoid;padding:.8rem 0;border-bottom:1px solid var(--rule)}
-.refs a{font-weight:600}
-.refs span{display:block;font-size:.92rem;color:var(--ink-2)}
 
 footer{background:var(--ink);color:#d9d8cf;padding:2rem 0 3rem;font-size:.95rem}
 footer p{max-width:60ch}
 
-/* one authored moment: the masthead settles in */
-@media (prefers-reduced-motion:no-preference){
-  h1,.lede,.params{animation:settle .9s var(--ease) both}
-  .lede{animation-delay:.08s}.params{animation-delay:.16s}
-  @keyframes settle{from{opacity:0;transform:translateY(14px);filter:blur(6px)}to{opacity:1;transform:none;filter:none}}
-}
 @media print{header{border-bottom-width:2px}.btn{border:2px solid var(--ink)}a{text-decoration:none}}
 
 /* date picker */
@@ -133,7 +96,7 @@ footer p{max-width:60ch}
 .ghost:hover{background:var(--ink);color:var(--yellow)}
 .pk{display:grid;gap:0;border:2px solid var(--ink);background:var(--white)}
 @media(min-width:62rem){.pk{grid-template-columns:minmax(0,1fr) 21rem}}
-.pk-cal{padding:clamp(1rem,2.5vw,1.75rem);min-width:0}
+.pk-cal{--pad:clamp(1rem,2.5vw,1.75rem);padding:var(--pad);min-width:0;display:flex;flex-direction:column}
 .pk-nav{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:1rem}
 .pk-nav .range{font:600 .85rem/1 var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--ink-2)}
 .nav-btn{width:2.75rem;height:2.75rem;display:grid;place-items:center;background:var(--white);border:2px solid var(--ink);cursor:pointer;color:var(--ink);transition:background .2s var(--ease),color .2s var(--ease)}
@@ -145,7 +108,7 @@ footer p{max-width:60ch}
 .month h3 small{font:600 .85rem/1 var(--display);letter-spacing:.1em;color:var(--ink-2)}
 .grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
 .dow{font:600 .75rem/1 var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2);text-align:center;padding:.35rem 0}
-.day{position:relative;display:flex;flex-direction:column;justify-content:space-between;align-items:center;gap:.15rem;min-height:3.35rem;padding:.4rem .1rem .35rem;border:2px solid transparent;background:var(--white);color:var(--ink);font:500 .9rem/1 var(--body);cursor:pointer;transition:background .15s var(--ease),border-color .15s var(--ease),transform .15s var(--ease)}
+.day{position:relative;display:flex;flex-direction:column;justify-content:space-between;align-items:center;gap:.15rem;min-height:3.35rem;padding:.4rem .1rem .35rem;border:2px solid transparent;background:var(--white);color:var(--ink);font:400 .9rem/1 var(--body);cursor:pointer;transition:background .15s var(--ease),border-color .15s var(--ease),transform .15s var(--ease)}
 .day .n{font-weight:600}
 .day .pr{font:600 .72rem/1 var(--body);letter-spacing:0;font-variant-numeric:tabular-nums}
 .day.low{background:var(--yellow)}
@@ -170,367 +133,254 @@ footer p{max-width:60ch}
 .pk-fare h3{color:var(--yellow);margin:0;font-size:1.1rem;letter-spacing:.14em}
 .pk-fare .big{font:700 4rem/.85 var(--display);color:var(--yellow);letter-spacing:-.01em}
 .pk-fare .big small{font-size:.32em;letter-spacing:.08em;color:var(--white);margin-right:.35em}
-.pk-fare .verdict-line{font:600 .85rem/1.2 var(--display);letter-spacing:.12em;text-transform:uppercase;color:#d9d8cf}
+.pk-fare .verdict-line{margin-top:.75rem;font:600 .85rem/1.2 var(--display);letter-spacing:.12em;text-transform:uppercase;color:#d9d8cf}
+/* room for two lines, also when there is no label, so nothing below moves from date to date */
+.pk-fare .deal{margin-top:.5rem;min-height:2.8em;font-size:.88rem;line-height:1.4;color:#d9d8cf;text-wrap:balance}
 .pk-fare dl{margin:0;display:grid;gap:.1rem;border-top:1px solid #55534a}
 .pk-fare dl div{display:grid;grid-template-columns:5.2rem 1fr;gap:.75rem;padding:.65rem 0;border-bottom:1px solid #55534a;align-items:baseline}
 .pk-fare dt{font:600 .78rem/1 var(--display);letter-spacing:.14em;text-transform:uppercase;color:#d9d8cf}
-.pk-fare dd{margin:0;font-weight:500}
+.pk-fare dd{margin:0;font-weight:600}
 .pk-fare dd span{display:block;font-size:.88rem;color:#d9d8cf;font-weight:400}
 .pk-fare .btn{justify-content:center;margin-top:auto}
 .pk-fare .note{font-size:.82rem;color:#d9d8cf;margin:0}
 .pk-fare .empty{color:#d9d8cf;margin:0}
-@media(prefers-reduced-motion:reduce){.day,.nav-btn,.ghost{transition:none}}
+.pk-fare .bag-warn{padding:.9rem 1rem;border:2px solid var(--yellow);font-size:.95rem;line-height:1.45}
+.pk-fare .bag-warn strong{color:var(--yellow)}
+.pk-fare .ghost{color:var(--white);border-color:var(--white)}
+.pk-fare .ghost:hover{background:var(--white);color:var(--ink)}
+.pk-fare .ghost:focus-visible{outline-color:var(--yellow)}
+.bag-warn .ghost{display:block;margin-top:.75rem;font-size:.9rem}
+
+/* the price skyline: every day of the search window, one bar each */
+.sky{flex:1;display:flex;flex-direction:column;background:var(--ink);color:var(--white);margin:1.25rem calc(-1*var(--pad)) calc(-1*var(--pad));padding:1.1rem var(--pad) .9rem}
+.sky-h{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:.35rem 1rem}
+.sky h3{color:var(--yellow);margin:0;font-size:1.1rem;letter-spacing:.08em}
+.sky p{margin:0;font-size:.85rem;color:#d9d8cf}
+.sky .sky-now{font:600 1.05rem/1.2 var(--display);letter-spacing:.03em;color:var(--white)}
+.sky-plot{position:relative;flex:1;min-height:7.5rem;margin-top:.9rem;border-bottom:2px solid var(--yellow)}
+.sky-bars{position:absolute;inset:0;display:flex;align-items:flex-end;gap:1px}
+.sky-bars i{flex:1;height:100%;transform:scaleY(var(--h,0));transform-origin:bottom;background:#8d8a7c;transition:transform .7s var(--ease),background .2s var(--ease)}
+@starting-style{.sky-bars i{transform:scaleY(0)}}
+.sky-bars .low{background:var(--yellow)}
+.sky-bars .high{background:#6b685c}
+.sky-bars .now{background:var(--white)}
+.sky input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;touch-action:pan-y}
+.sky-plot:has(:focus-visible){outline:3px solid var(--white);outline-offset:4px}
+.sky-bars i.na{background:none}
+@media(max-width:44rem){.sky-bars{gap:0}}
+.sky-months{display:flex;margin-top:.4rem;font:600 .8rem/1 var(--display);letter-spacing:.1em;text-transform:uppercase;color:#d9d8cf}
+.sky-months span{min-width:0}
+@media(prefers-reduced-motion:reduce){.day,.nav-btn,.ghost,.sky-bars i{transition:none}}
+
+/* waiting */
+.bone{display:block;background:var(--rule);animation:breathe 1.4s ease-in-out infinite alternate}
+.pk-fare .bone{background:#3a3830}
+.bone.title{width:9rem;height:1.45rem;margin-bottom:.9rem}.bone.cell{height:3.35rem}.bone.row{height:2.6rem;width:100%;margin-bottom:.6rem}.bone.price{width:11rem;height:3.6rem}
+.fr .bone.row{margin:0}
+@keyframes breathe{from{opacity:.55}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.bone{animation:none}}
+.wait td{color:var(--ink-2)}
 /* quiet lists */
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* the last sections are laid out only when they come near the screen, which keeps phones quick. Not the ones above: "Compare all" needs their real height. */
+#compare,#compare~.block{content-visibility:auto;contain-intrinsic-size:auto 600px;overflow-clip-margin:12px}
 .block{padding:clamp(2rem,5vw,3.25rem) 0;border-top:1px solid var(--rule)}
 .block h2{font-size:clamp(1.6rem,3.4vw,2rem);margin-bottom:.5rem}
-.block .sub-p{color:var(--ink-2);margin-bottom:1.25rem}
+.sub-p{color:var(--ink-2);margin-bottom:1.25rem}
 .flist{list-style:none;margin:0;padding:0}
 .fr{display:grid;grid-template-columns:minmax(0,1fr) auto 4.5rem;gap:1rem;align-items:center;padding:.9rem 0;border-bottom:1px solid var(--rule)}
 .fr:first-child{border-top:1px solid var(--rule)}
 .fr-d strong{display:block;font-weight:600}
 .fr-d span{display:block;font-size:.9rem;color:var(--ink-2)}
 .fr-p{font:700 1.5rem/1 var(--display);letter-spacing:.01em}
-.fr-l{font:700 .95rem/1 var(--display);letter-spacing:.1em;text-transform:uppercase;text-align:right}
+.fr-l{padding:.6rem 0;font:700 .95rem/1 var(--display);letter-spacing:.1em;text-transform:uppercase;text-align:right}
 @media(max-width:30rem){.fr{grid-template-columns:minmax(0,1fr) auto;row-gap:.35rem}.fr-l{grid-column:2;text-align:right}.fr-p{grid-row:1;grid-column:2}}
-details.more{margin-top:.25rem}
-details.more summary{cursor:pointer;padding:.9rem 0;font-weight:600;list-style:none}
-details.more summary::-webkit-details-marker{display:none}
-details.more summary::after{content:" +"}
-details.more[open] summary::after{content:" \2212"}
-.two{display:grid;gap:2rem}
-@media(min-width:48rem){.two{grid-template-columns:1fr 1fr;gap:3rem}}
-.two h3{font-size:1.2rem;margin-bottom:.35rem}
-.two p{margin-bottom:.5rem}
 .fine{font-size:.92rem;color:var(--ink-2)}
 .fine li{margin-bottom:.5rem}
 .fine ul{padding-left:1.1rem;margin:.5rem 0 0}
-.refs-q{columns:1;list-style:none;padding:0;margin:.75rem 0 0}
-@media(min-width:56rem){.refs-q{columns:2;column-gap:3rem}}
-.refs-q li{break-inside:avoid;padding:.35rem 0;font-size:.95rem}.flist.x .fr{grid-template-columns:minmax(0,1fr) auto}.flist.x .fr>span:last-child{display:none}.flist.x a{text-underline-offset:.2em}.ph-hero{margin:0;background:var(--ink)}.ph-hero img{display:block;width:100%;height:clamp(14rem,34vw,26rem);object-fit:cover;object-position:50% 45%}figure{margin:0}figcaption{font-size:.82rem;color:var(--ink-2);padding:.6rem 0}.ph-hero figcaption{max-width:68rem;margin:0 auto;padding:.7rem clamp(1.25rem,4vw,3rem);color:#d9d8cf}.ph-hero figcaption a{color:#fff}.ph-pair{display:grid;gap:1.25rem}.ph-pair figure:first-child img{aspect-ratio:16/9;object-fit:cover}.ph-pair img{display:block;width:100%;height:auto}
-/* tabs */
-.tabs{background:var(--ink);border-bottom:1px solid #55534a}
-.tabs .wrap{display:flex;gap:.25rem}
-.tab{font:700 1.05rem/1 var(--display);letter-spacing:.14em;text-transform:uppercase;background:transparent;color:#d9d8cf;border:0;border-bottom:4px solid transparent;padding:1rem 1.1rem .8rem;cursor:pointer;transition:color .2s var(--ease),border-color .2s var(--ease)}
-.tab:hover{color:var(--white)}
-.tab[aria-selected="true"]{color:var(--yellow);border-bottom-color:var(--yellow)}
-.tab:focus-visible{outline-color:var(--white);outline-offset:-3px}
+figure{margin:0}
+.ph-hero{background:var(--ink);min-height:clamp(14rem,34vw,26rem)}.ph-hero:has(figure[hidden]){display:none}
+.ph-hero img{display:block;width:100%;height:clamp(14rem,34vw,26rem);object-fit:cover;object-position:50% 45%}
+figcaption{font-size:.82rem;color:var(--ink-2);padding:.6rem 0}.ph-hero figcaption{max-width:68rem;margin:0 auto;padding:.7rem clamp(1.25rem,4vw,3rem);color:#d9d8cf}.ph-hero figcaption a{color:#fff}.ph-pair{display:flex;flex-wrap:wrap;gap:1.25rem;padding-bottom:clamp(2rem,5vw,3.25rem)}.ph-pair:empty{display:none}.ph-pair figure{flex:var(--ratio) 1 0;min-width:0}.ph-pair img{display:block;width:100%;height:auto}@media(max-width:44rem){.ph-pair{flex-direction:column}.ph-pair figure{flex:none}}
 [hidden]{display:none!important}
+
+/* destination bar */
+.bar{background:var(--ink);color:#d9d8cf}
+.bar .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:.75rem 1rem;padding-top:.75rem;padding-bottom:.75rem}
+.bar label{font:600 .9rem/1 var(--display);letter-spacing:.14em;text-transform:uppercase}
+.bar select{flex:0 1 20rem;min-width:0;min-height:2.75rem;padding:.4rem .75rem;background:var(--ink);color:var(--yellow);border:2px solid var(--yellow);border-radius:0;font:700 1.15rem/1.2 var(--display);letter-spacing:.06em}
+.bar button{min-height:2.75rem;margin-left:auto;background:transparent;border:0;color:var(--white);font:700 1rem/1 var(--display);letter-spacing:.1em;text-transform:uppercase;text-decoration:underline;text-underline-offset:.3em;cursor:pointer;padding:0 .25rem}
+.bar button:hover{color:var(--yellow)}
+.bar :focus-visible{outline-color:var(--white)}
+@media(max-width:34rem){.bar label{flex-basis:100%}.bar select{flex:1 1 9rem}}
+
+.notice{margin-top:2rem;padding:1rem 1.25rem;border:2px solid var(--ink);background:var(--white)}
+.notice p{margin:0}.notice>*+*{margin-top:.75rem}.notice .ghost+p{margin-top:1rem}
+.others{list-style:none;display:flex;flex-wrap:wrap;gap:0 1.5rem;padding:0;margin-bottom:0}.others a,.notice p a{display:inline-block;padding:.6rem 0;font-weight:600}
+.choices{display:flex;flex-wrap:wrap;gap:.5rem 1.5rem;border:0;padding:0;margin:0 0 1rem}
+.choices label{display:inline-flex;align-items:center;gap:.6rem;min-height:2.75rem;font-weight:600;cursor:pointer}
+.choices input{width:1.25rem;height:1.25rem;margin:0;accent-color:var(--ink)}
+.choices label:has(:disabled){color:var(--ink-2);cursor:default}
+.none{padding:.9rem 0;color:var(--ink-2)}
+
+/* trips */
+.trips{display:grid;gap:1.5rem}
+.trip{background:var(--white);border:1px solid var(--rule);border-top:3px solid var(--ink);padding:clamp(1rem,3vw,1.75rem)}
+.trip-h{display:flex;justify-content:space-between;align-items:baseline;gap:1rem}
+.trip .trip-h .fr-p{font-size:2rem;white-space:nowrap}
+.trip small{font-size:.5em;letter-spacing:.08em;margin-right:.35em}
+.line{list-style:none;margin:0 0 1rem;padding:0}
+.line li{position:relative;padding:.5rem 0 .5rem 1.75rem}
+.line li::before{content:"";position:absolute;left:.4rem;top:0;bottom:0;width:2px;background:var(--rule)}
+.line li:first-child::before{top:1.1rem}.line li:last-child::before{bottom:calc(100% - 1.1rem)}
+.line li::after{content:"";position:absolute;left:0;top:.95rem;width:.9rem;height:.9rem;border:2px solid var(--ink);background:var(--white);border-radius:50%}
+.line .stay::after{background:var(--yellow)}
+.line strong{display:block;font-weight:600}
+.line span{display:block;font-size:.9rem;color:var(--ink-2)}
+.line .warn{color:var(--warn);font-weight:600}
+.versus{margin:1rem 0;padding-left:1.1rem}
+.risk{margin:0;padding:.9rem 1rem;border:2px solid var(--warn);max-width:none}
+.risk strong{color:var(--warn)}
+.more-link{display:inline-block;padding:.6rem 0;font-weight:600}
+.badge{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .75rem;margin:0 0 .75rem;font-size:.95rem}
+.badge strong{padding:.4rem .65rem;font:700 .95rem/1 var(--display);letter-spacing:.06em;text-transform:uppercase;border:2px solid currentColor}
+.badge.high strong{background:var(--warn);border-color:var(--warn);color:var(--white)}.badge.medium strong{background:var(--yellow);border-color:var(--ink)}.badge.lower strong{color:var(--ok)}
+
+/* comparison */
+#compare table{min-width:60rem}
+#compare tbody td:nth-child(n+4){white-space:nowrap}
+#compare tbody th{position:sticky;left:0;background:var(--white);font-weight:600;z-index:1}
+#compare thead th:first-child{position:sticky;left:0;z-index:1}
+#compare tbody tr:hover th{background:#fff7dc}
+#compare th .sub{font-weight:400}
+#compare td .ghost{display:block;margin-top:.6rem}
+.cp{font:700 1.6rem/1 var(--display)}
+#compare .cp+.sub{margin-top:.25rem}
+/* on a phone each destination becomes its own block, so no column hides off screen */
+@media(max-width:44rem){
+  #compare table{min-width:0}#compare table,#compare tbody{display:block}#compare thead{display:none}
+  #compare tbody tr{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--ink);padding:.5rem 0}#compare tbody tr:first-child{border-top:0}
+  #compare tbody th{position:static;grid-column:1/-1;font-size:1.2rem}#compare tbody [colspan]{grid-column:1/-1}
+  #compare tbody th,#compare tbody td{border:0;padding:.6rem 1rem;white-space:normal}
+  #compare td[data-label]::before{content:attr(data-label);display:block;margin-bottom:.3rem;font:600 .82rem/1.1 var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--ink-2)}
+}
 </style>
 </head>
 <body>
-<nav class="tabs" aria-label="Destination"><div class="wrap" role="tablist"><button type="button" class="tab" role="tab" id="tab-ist" data-go="ist" aria-selected="true">Istanbul</button><button type="button" class="tab" role="tab" id="tab-bud" data-go="bud" aria-selected="false">Budapest</button></div></nav>
+<nav class="bar" aria-label="Destination"><div class="wrap">
+  <label for="pick">Destination</label>
+  <select id="pick" disabled><option>Loading</option></select>
+  <button type="button" id="to-compare" data-feature="comparison" hidden>Compare all</button>
+</div></nav>
 
-<div data-tab="ist">
 <header class="on-yellow">
   <div class="wrap">
-    <div class="top"><span>Fare report</span><span>Searched 16 Nov 2026 &middot; all prices MYR, 1 adult, economy</span></div>
-    <h1>KUL <span class="arrow" aria-hidden="true">&rarr;</span><span style="position:absolute;left:-9999px">to</span> Istanbul</h1>
-    <p class="lede">Non-stop flights exist. Turkish Airlines flies Kuala Lumpur to Istanbul direct, and the cheapest return is <strong>MYR 1,925</strong> with a checked bag included. Pick a date below to see the price and flights.</p>
-    <dl class="params">
-      <div><dt>Route</dt><dd>KUL &harr; IST / SAW</dd></div>
-      <div><dt>Depart between</dt><dd>17 Nov 2026 &ndash; 30 Apr 2027</dd></div>
-      <div><dt>Stay</dt><dd>7&ndash;8 nights</dd></div>
-      <div><dt>Trip</dt><dd>Round trip, direct</dd></div>
-      <div><dt>Source</dt><dd>Kiwi.com MCP</dd></div>
-    </dl>
+    <div class="top"><span>Fare report</span><span id="checked"></span></div>
+    <h1><span id="from">Fares</span> <svg class="arrow" aria-hidden="true" viewBox="0 0 100 60" fill="none" stroke="currentColor" stroke-width="11"><path d="M2 30h90M66 5l26 25-26 25"/></svg><span class="sr-only"> to </span><span id="city"></span></h1>
+    <p class="lede" id="lede" aria-live="polite">Loading fares.</p>
+    <dl class="params" id="params"></dl>
   </div>
 </header>
-<figure class="ph-hero">
-  <img src="img/panorama.jpg" width="1920" height="1071" alt="Istanbul from Galata Tower at dusk: the Golden Horn, Galata Bridge and the Hagia Sophia and Blue Mosque skyline" fetchpriority="high">
-  <figcaption>Golden Horn, Galata Bridge and the old city from Galata Tower. Photo: <a href="https://commons.wikimedia.org/wiki/File:Istanbul_panorama_(16293921746).jpg" target="_blank" rel="noopener noreferrer">Juraj Patekar</a>, <a href="https://creativecommons.org/licenses/by/2.0/" target="_blank" rel="noopener noreferrer">CC BY 2.0</a></figcaption>
-</figure>
-
+<div class="ph-hero" id="hero" data-feature="photos"></div>
 
 <main class="wrap">
+  <noscript><p class="notice">This page needs JavaScript to show fares. You can also search on <a href="https://www.kiwi.com/en/">Kiwi.com</a>.</p></noscript>
+  <div class="notice" id="notice" role="status" hidden></div>
 
+  <div id="fares" hidden>
     <section class="picker" aria-labelledby="pick-date">
-    <div class="picker-head">
-      <div>
-        <h2 id="pick-date">Pick a departure date</h2>
-        <p class="small">Cheapest non-stop return fare for each day, 7-8 nights, with one checked bag included. Select a date to see the flights.</p>
-      </div>
-      <button type="button" class="ghost" id="jump-cheapest">Jump to cheapest</button>
-    </div>
-    <div class="pk">
-      <div class="pk-cal">
-        <div class="pk-nav">
-          <button type="button" class="nav-btn" id="prev" aria-label="Previous months"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"><path d="M11.5 3.5 6 9l5.5 5.5"/></svg></button>
-          <span class="range" id="range"></span>
-          <button type="button" class="nav-btn" id="next" aria-label="Next months"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"><path d="M6.5 3.5 12 9l-5.5 5.5"/></svg></button>
+      <div class="picker-head">
+        <div>
+          <h2 id="pick-date">Pick a departure date</h2>
+          <p class="small">Cheapest return fare found for each day. These choices apply to the whole page.</p>
         </div>
-        <div class="months" id="months"></div>
-        <div class="legend" aria-hidden="true">
-          <span><i class="sw low"></i>Cheaper</span>
-          <span><i class="sw mid"></i>Typical</span>
-          <span><i class="sw high"></i>Higher</span>
-          <span><i class="sw best"></i>Lowest of the window</span>
-          <span>&ndash; No fare found</span>
-          <span>Prices in MYR</span>
+        <button type="button" class="ghost" id="jump">Jump to cheapest</button>
+      </div>
+      <fieldset class="choices">
+        <legend class="sr-only">Fare choices</legend>
+        <label><input type="checkbox" id="bag" checked autocomplete="off"> With a checked bag</label>
+        <label><input type="checkbox" id="nonstop" autocomplete="off"> <span id="nonstop-text">Non-stop only</span></label>
+      </fieldset>
+      <div class="pk">
+        <div class="pk-cal">
+          <div class="pk-nav">
+            <button type="button" class="nav-btn" id="prev" aria-label="Previous months"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"><path d="M11.5 3.5 6 9l5.5 5.5"/></svg></button>
+            <span class="range" id="range" aria-live="polite"></span>
+            <button type="button" class="nav-btn" id="next" aria-label="Next months"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"><path d="M6.5 3.5 12 9l-5.5 5.5"/></svg></button>
+          </div>
+          <div class="months" id="months"></div>
+          <div class="legend" aria-hidden="true">
+            <span><i class="sw low"></i>Cheaper</span>
+            <span><i class="sw mid"></i>Typical</span>
+            <span><i class="sw high"></i>Higher</span>
+            <span><i class="sw best"></i>Lowest for these choices</span>
+            <span>- No fare found</span>
+          </div>
+          <div class="sky" id="sky" data-feature="priceTimeline">
+            <div class="sky-h"><h3 id="sky-title">Every day at once</h3><span class="sky-now" id="sky-now" aria-hidden="true"></span></div>
+            <p>Drag across to change the date. <span id="sky-range"></span></p>
+            <div class="sky-plot">
+              <div class="sky-bars" id="sky-bars" aria-hidden="true"></div>
+              <input type="range" id="sky-input" min="0" max="0" step="1" aria-labelledby="sky-title" autocomplete="off">
+            </div>
+            <div class="sky-months" id="sky-months" aria-hidden="true"></div>
+          </div>
         </div>
+        <aside class="pk-fare" id="fare" aria-label="Selected fare" aria-live="polite"></aside>
       </div>
-      <aside class="pk-fare" id="fare" aria-live="polite"></aside>
-    </div>
-  </section>
-      <section class="block" aria-labelledby="cheap">
-    <h2 id="cheap">Cheapest date in each month</h2>
-    <p class="sub-p">One best fare per month, starting with the end of March. One checked bag is included in every price.</p>
-    <ul class="flist">
-<li class="fr"><div class="fr-d"><strong>Wed 24 Mar &rarr; Wed 31 Mar</strong><span>7 nights &middot; Turkish Airlines &middot; TK63 08:15, back TK62 16:00</span></div><div class="fr-p">1,925</div><a class="fr-l" href="https://kiwi.com/u/vufuk6" target="_blank" rel="noopener noreferrer">Book<span class="sr-only"> Wed 24 Mar</span></a></li>
-<li class="fr"><div class="fr-d"><strong>Thu 22 Apr &rarr; Fri 30 Apr</strong><span>8 nights &middot; Turkish Airlines &middot; TK63 08:55, back TK62 16:00</span></div><div class="fr-p">1,925</div><a class="fr-l" href="https://kiwi.com/u/5sq5d3m" target="_blank" rel="noopener noreferrer">Book<span class="sr-only"> Thu 22 Apr</span></a></li>
-<li class="fr"><div class="fr-d"><strong>Wed 17 Feb &rarr; Wed 24 Feb</strong><span>7 nights &middot; Turkish Airlines &middot; TK63 08:15, back TK62 15:20</span></div><div class="fr-p">1,925</div><a class="fr-l" href="https://kiwi.com/u/uvp96pf" target="_blank" rel="noopener noreferrer">Book<span class="sr-only"> Wed 17 Feb</span></a></li>
-<li class="fr"><div class="fr-d"><strong>Wed 27 Jan &rarr; Wed 3 Feb</strong><span>7 nights &middot; Turkish Airlines &middot; TK63 08:15, back TK62 15:20</span></div><div class="fr-p">1,925</div><a class="fr-l" href="https://kiwi.com/u/hw743j" target="_blank" rel="noopener noreferrer">Book<span class="sr-only"> Wed 27 Jan</span></a></li>
-<li class="fr"><div class="fr-d"><strong>Wed 30 Dec &rarr; Wed 6 Jan</strong><span>7 nights &middot; Turkish Airlines out, AirAsia X back &middot; TK63 08:15, back D7605 17:20</span></div><div class="fr-p">2,605</div><a class="fr-l" href="https://kiwi.com/u/kwur38m" target="_blank" rel="noopener noreferrer">Book<span class="sr-only"> Wed 30 Dec</span></a></li>
-<li class="fr"><div class="fr-d"><strong>Wed 25 Nov &rarr; Thu 3 Dec</strong><span>8 nights &middot; AirAsia X out, Turkish Airlines back &middot; D7604 09:20, back TK62 17:15</span></div><div class="fr-p">2,549</div><a class="fr-l" href="https://kiwi.com/u/mcgsyu" target="_blank" rel="noopener noreferrer">Book<span class="sr-only"> Wed 25 Nov</span></a></li>
-    </ul>
-    <details class="more">
-      <summary>More MYR 1,925 dates</summary>
-      <ul class="flist">
-<li class="fr"><div class="fr-d"><strong>Thu 29 Apr &rarr; Thu 6 May</strong><span>7 nights &middot; Turkish Airlines &middot; TK63 08:55, back TK62 16:00</span></div><div class="fr-p">1,936</div><a class="fr-l" href="https://kiwi.com/u/wu7cfz" target="_blank" rel="noopener noreferrer">Book<span class="sr-only"> Thu 29 Apr</span></a></li>
-<li class="fr"><div class="fr-d"><strong>Wed 28 Apr &rarr; Wed 5 May</strong><span>7 nights &middot; Turkish Airlines &middot; TK63 08:55, back TK62 16:00</span></div><div class="fr-p">1,936</div><a class="fr-l" href="https://kiwi.com/u/r4guvp" target="_blank" rel="noopener noreferrer">Book<span class="sr-only"> Wed 28 Apr</span></a></li>
-<li class="fr"><div class="fr-d"><strong>Wed 21 Apr &rarr; Thu 29 Apr</strong><span>8 nights &middot; Turkish Airlines &middot; TK63 08:55, back TK62 16:00</span></div><div class="fr-p">1,925</div><a class="fr-l" href="https://kiwi.com/u/fcr87r" target="_blank" rel="noopener noreferrer">Book<span class="sr-only"> Wed 21 Apr</span></a></li>
-<li class="fr"><div class="fr-d"><strong>Thu 15 Apr &rarr; Fri 23 Apr</strong><span>8 nights &middot; Turkish Airlines &middot; TK63 08:55, back TK62 16:00</span></div><div class="fr-p">1,927</div><a class="fr-l" href="https://kiwi.com/u/hhg489" target="_blank" rel="noopener noreferrer">Book<span class="sr-only"> Thu 15 Apr</span></a></li>
-<li class="fr"><div class="fr-d"><strong>Wed 7 Apr &rarr; Thu 15 Apr</strong><span>8 nights &middot; Turkish Airlines &middot; TK63 08:55, back TK62 16:00</span></div><div class="fr-p">1,936</div><a class="fr-l" href="https://kiwi.com/u/x5xqr3" target="_blank" rel="noopener noreferrer">Book<span class="sr-only"> Wed 7 Apr</span></a></li>
-<li class="fr"><div class="fr-d"><strong>Tue 23 Mar &rarr; Tue 30 Mar</strong><span>7 nights &middot; Turkish Airlines &middot; TK63 08:15, back TK62 16:00</span></div><div class="fr-p">1,925</div><a class="fr-l" href="https://kiwi.com/u/vfzgq46" target="_blank" rel="noopener noreferrer">Book<span class="sr-only"> Tue 23 Mar</span></a></li>
-<li class="fr"><div class="fr-d"><strong>Sun 21 Mar &rarr; Mon 29 Mar</strong><span>8 nights &middot; Turkish Airlines &middot; TK63 08:15, back TK62 16:00</span></div><div class="fr-p">1,925</div><a class="fr-l" href="https://kiwi.com/u/5kbdycv" target="_blank" rel="noopener noreferrer">Book<span class="sr-only"> Sun 21 Mar</span></a></li>
-<li class="fr"><div class="fr-d"><strong>Thu 11 Mar &rarr; Fri 19 Mar</strong><span>8 nights &middot; Turkish Airlines &middot; TK63 08:15, back TK62 15:20</span></div><div class="fr-p">1,925</div><a class="fr-l" href="https://kiwi.com/u/nbjj3b2" target="_blank" rel="noopener noreferrer">Book<span class="sr-only"> Thu 11 Mar</span></a></li>
-<li class="fr"><div class="fr-d"><strong>Thu 18 Feb &rarr; Thu 25 Feb</strong><span>7 nights &middot; Turkish Airlines &middot; TK63 08:15, back TK62 15:20</span></div><div class="fr-p">1,928</div><a class="fr-l" href="https://kiwi.com/u/ur9db3h" target="_blank" rel="noopener noreferrer">Book<span class="sr-only"> Thu 18 Feb</span></a></li>
-<li class="fr"><div class="fr-d"><strong>Thu 11 Feb &rarr; Thu 18 Feb</strong><span>7 nights &middot; Turkish Airlines &middot; TK63 08:15, back TK62 15:20</span></div><div class="fr-p">1,925</div><a class="fr-l" href="https://kiwi.com/u/puwc3d" target="_blank" rel="noopener noreferrer">Book<span class="sr-only"> Thu 11 Feb</span></a></li>
-<li class="fr"><div class="fr-d"><strong>Wed 10 Feb &rarr; Wed 17 Feb</strong><span>7 nights &middot; Turkish Airlines &middot; TK63 08:15, back TK62 15:20</span></div><div class="fr-p">1,927</div><a class="fr-l" href="https://kiwi.com/u/n24mbvm" target="_blank" rel="noopener noreferrer">Book<span class="sr-only"> Wed 10 Feb</span></a></li>
-<li class="fr"><div class="fr-d"><strong>Tue 9 Feb &rarr; Tue 16 Feb</strong><span>7 nights &middot; Turkish Airlines &middot; TK63 08:15, back TK62 15:20</span></div><div class="fr-p">1,925</div><a class="fr-l" href="https://kiwi.com/u/j5c2qjy" target="_blank" rel="noopener noreferrer">Book<span class="sr-only"> Tue 9 Feb</span></a></li>
-<li class="fr"><div class="fr-d"><strong>Tue 26 Jan &rarr; Tue 2 Feb</strong><span>7 nights &middot; Turkish Airlines &middot; TK63 08:15, back TK62 15:20</span></div><div class="fr-p">1,925</div><a class="fr-l" href="https://kiwi.com/u/kgv9326" target="_blank" rel="noopener noreferrer">Book<span class="sr-only"> Tue 26 Jan</span></a></li>
-      </ul>
-    </details>
-  </section>
-  <section class="block" aria-labelledby="other">
-    <div class="two">
-      <div>
-        <h3 id="other">AirAsia X</h3>
-        <p>Also non-stop, but to Sabiha Gokcen (SAW), Istanbul's second airport. The bag is extra.</p>
-        <p class="fine">Cheapest: MYR 2,117 without a bag, MYR 2,555 with one, 20 to 27 Jan 2027. <a href="https://kiwi.com/u/s36dzz" target="_blank" rel="noopener noreferrer">No bag</a> &middot; <a href="https://kiwi.com/u/6fm4ft" target="_blank" rel="noopener noreferrer">With bag</a></p>
-      </div>
-      <div>
-        <h3>Avoid Nov to Dec</h3>
-        <p>Turkish Airlines non-stop costs MYR 3,192 or more before 1 January. Prices drop from late January.</p>
-        <p class="fine">Cheapest in that period: <a href="https://kiwi.com/u/g4x5q93" target="_blank" rel="noopener noreferrer">30 Nov to 8 Dec, MYR 3,192</a></p>
-      </div>
-    </div>
-  </section>
+    </section>
 
-  <section class="block" aria-label="Istanbul photos">
-    <div class="ph-pair">
-      <figure><img src="img/night.jpg" width="1920" height="1197" loading="lazy" alt="Yeni Mosque and Galata Bridge lit up at night, seen from Galata Tower"><figcaption>Yeni Mosque and Galata Bridge at night. Photo: <a href="https://commons.wikimedia.org/wiki/File:Istanbul_at_night_(16193962812).jpg" target="_blank" rel="noopener noreferrer">Juraj Patekar</a>, <a href="https://creativecommons.org/licenses/by/2.0/" target="_blank" rel="noopener noreferrer">CC BY 2.0</a></figcaption></figure>
-      <figure><img src="img/skyline.jpg" width="1920" height="680" loading="lazy" alt="The Bosphorus with ferries and the modern Istanbul skyline"><figcaption>The Bosphorus and the modern skyline. Photo: <a href="https://commons.wikimedia.org/wiki/File:Istanbul_Skyline.jpg" target="_blank" rel="noopener noreferrer">Ben Morlok</a>, <a href="https://creativecommons.org/licenses/by-sa/2.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 2.0</a></figcaption></figure>
-    </div>
-  </section>
-  <section class="block" aria-labelledby="xcheck">
-    <h2 id="xcheck">Cross-check with other sites</h2>
-    <p class="sub-p">Other flight sites show similar low prices, which supports the Kiwi numbers. Their prices are cached from earlier searches, so use them as a hint and confirm on the booking page.</p>
-    <ul class="flist x">
-      <li class="fr"><div class="fr-d"><strong><a href="https://www.cheapflights.com.my/flights/Kuala-Lumpur-KUL/Istanbul-IST.TK.ksp" target="_blank" rel="noopener noreferrer">Cheapflights Malaysia</a></strong><span>Turkish Airlines, return from MYR 1,828 (14 to 24 Jan, 10 nights). Cached 10 Nov.</span></div><div class="fr-p">1,828</div><span></span></li>
-      <li class="fr"><div class="fr-d"><strong><a href="https://www.momondo.com/flights/kuala-lumpur/istanbul" target="_blank" rel="noopener noreferrer">Momondo</a></strong><span>Turkish Airlines, return from USD 449 (14 to 24 Jan). AirAsia X to SAW from USD 518.</span></div><div class="fr-p">$449</div><span></span></li>
-      <li class="fr"><div class="fr-d"><strong><a href="https://www.trip.com/hot/turkish-airlines%28tk%29-flights-from-kuala-lumpur-to-istanbul/" target="_blank" rel="noopener noreferrer">Trip.com</a></strong><span>Cheapest return ticket on the route, USD 426. Says October is the cheapest month and Tuesday departures are usually cheapest.</span></div><div class="fr-p">$426</div><span></span></li>
-      <li class="fr"><div class="fr-d"><strong><a href="https://www.google.com/travel/flights/flights-from-federal-territory-of-kuala-lumpur-to-istanbul.html" target="_blank" rel="noopener noreferrer">Google Flights</a></strong><span>No prices could be read from here. Its date grid and price graph are worth a manual check for 26 Jan to 2 Feb.</span></div><div class="fr-p">-</div><span></span></li>
-    </ul>
-    <p class="fine" style="margin-top:1rem">Where dates overlap, Cheapflights showed 9 to 16 Apr at MYR 1,868 and 23 to 30 Nov at MYR 1,872. Kiwi's cheapest fare for those departures was higher (MYR 2,376 and 2,556), so those two cached deals may no longer be available. Cheapflights' lowest price (MYR 1,828) is within 5% of Kiwi's MYR 1,925, and it covers a longer 10-night stay.</p>
-  </section>
-  <section class="block" aria-labelledby="about">
-    <h2 id="about">About these prices</h2>
-    <p class="sub-p">Fares come from Kiwi.com's public search, checked on 16 Nov 2026. They change often, so confirm the price and bag allowance before you pay.</p>
-    <details class="more">
-      <summary>How it was searched</summary>
-      <ul class="fine">
-        <li>24 weekly searches for non-stop KUL to Istanbul, 7-8 nights, one checked bag, in MYR. The calendar keeps the cheapest fare for each departure day.</li>
-        <li>Kiwi returns 15 results per search, so a day with no price had no fare among that week's cheapest.</li>
-        <li>Bag costs are the difference between the same flight searched with 0 and 1 checked bags.</li>
-        <li>Not cross-checked against Google Flights. Raw results are in the <code>data/</code> folder.</li>
-      </ul>
-    </details>
-    <details class="more">
-      <summary>Sources</summary>
-      <ul class="refs-q">
-        <li><a href="https://mcp.kiwi.com" target="_blank" rel="noopener noreferrer">Kiwi.com MCP</a> - used for every search</li>
-        <li><a href="https://flightpowers.com/guides/best-travel-mcp-servers-2026" target="_blank" rel="noopener noreferrer">Best travel MCP servers in 2026</a></li>
-        <li><a href="https://claude.com/marketplace/connectors/lastminute-com" target="_blank" rel="noopener noreferrer">lastminute.com connector</a> - not used</li>
-        <li><a href="https://hermes-agent.nousresearch.com/marketplace/letsfg" target="_blank" rel="noopener noreferrer">LetsFG on Hermes</a> - not used</li>
-        <li><a href="https://letsfg.co/llms.txt" target="_blank" rel="noopener noreferrer">LetsFG llms.txt</a></li>
-        <li><a href="https://kastrah.com/blog/flight-price-apis-for-developers/" target="_blank" rel="noopener noreferrer">On flight price APIs</a></li>
-        <li><a href="https://github.com/HasData/google-flights-mcp" target="_blank" rel="noopener noreferrer">HasData google-flights-mcp</a></li>
-        <li><a href="https://github.com/shayben/all-flights-mcp" target="_blank" rel="noopener noreferrer">all-flights-mcp</a></li>
-      </ul>
-    </details>
-  </section>
-</main>
-</div>
+    <section class="block" aria-labelledby="cheap-title" data-feature="monthlyBest">
+      <h2 id="cheap-title">Cheapest date in each month</h2>
+      <p class="sub-p" id="cheap-note"></p>
+      <ul class="flist" id="cheap-list"></ul>
+    </section>
 
-<div data-tab="bud" hidden>
-<header class="on-yellow">
-  <div class="wrap">
-    <div class="top"><span>Fare report</span><span>Searched 16 Nov 2026 &middot; all prices MYR, 1 adult, economy</span></div>
-    <h1>KUL <span class="arrow" aria-hidden="true">&rarr;</span><span style="position:absolute;left:-9999px">to</span> Budapest</h1>
-    <p class="lede">There are no non-stop flights. The cheapest single ticket is <strong>MYR 2,398</strong> via Istanbul, with a personal item only. Building the trip from separate legs through Istanbul costs <strong>MYR 2,300</strong>.</p>
-    <dl class="params">
-      <div><dt>Route</dt><dd>KUL &harr; BUD</dd></div>
-      <div><dt>Depart between</dt><dd>17 Nov 2026 &ndash; 30 Apr 2027</dd></div>
-      <div><dt>Stay</dt><dd>5&ndash;14 nights</dd></div>
-      <div><dt>Trip</dt><dd>Round trip, 1 stop</dd></div>
-      <div><dt>Source</dt><dd>Kiwi.com MCP</dd></div>
-    </dl>
+    <section class="block" aria-labelledby="trips-title" data-feature="itineraries">
+      <h2 id="trips-title">Itineraries</h2>
+      <p class="sub-p" id="trips-note"></p>
+      <div class="trips" id="trips-list"></div>
+    </section>
   </div>
-</header>
-<main class="wrap">
-  <section class="block" aria-labelledby="bud-cheap">
-    <h2 id="bud-cheap">Cheapest ticket in each month</h2>
-    <p class="sub-p">One ticket via Istanbul, 5-14 nights. Cheapest in Tue 9 Feb to Tue 16 Feb. Bags vary, so check the note on each line.</p>
-    <ul class="flist">
-<li class="fr"><div class="fr-d"><strong>Mon 30 Nov &rarr; Sun 6 Dec</strong><span>5 nights &middot; Turkish Airlines + Wizz Air &middot; personal item only &middot; likely separate tickets</span></div><div class="fr-p">2,729</div><a class="fr-l" href="https://kiwi.com/u/zgf3t6" target="_blank" rel="noopener noreferrer">Book<span class="sr-only"> Mon 30 Nov</span></a></li>
-<li class="fr"><div class="fr-d"><strong>Tue 29 Dec &rarr; Mon 11 Jan</strong><span>13 nights &middot; Turkish Airlines + Wizz Air &middot; personal item only &middot; likely separate tickets</span></div><div class="fr-p">2,445</div><a class="fr-l" href="https://kiwi.com/u/9sbsbr" target="_blank" rel="noopener noreferrer">Book<span class="sr-only"> Tue 29 Dec</span></a></li>
-<li class="fr"><div class="fr-d"><strong>Tue 26 Jan &rarr; Wed 3 Feb</strong><span>8 nights &middot; Turkish Airlines + Wizz Air &middot; personal item only &middot; likely separate tickets</span></div><div class="fr-p">2,523</div><a class="fr-l" href="https://kiwi.com/u/7fgvh4" target="_blank" rel="noopener noreferrer">Book<span class="sr-only"> Tue 26 Jan</span></a></li>
-<li class="fr"><div class="fr-d"><strong>Tue 9 Feb &rarr; Tue 16 Feb</strong><span>7 nights &middot; Turkish Airlines + Wizz Air &middot; personal item only &middot; likely separate tickets</span></div><div class="fr-p">2,398</div><a class="fr-l" href="https://kiwi.com/u/mzmbmtu" target="_blank" rel="noopener noreferrer">Book<span class="sr-only"> Tue 9 Feb</span></a></li>
-<li class="fr"><div class="fr-d"><strong>Tue 16 Mar &rarr; Mon 22 Mar</strong><span>5 nights &middot; Turkish Airlines + Wizz Air &middot; personal item only &middot; likely separate tickets</span></div><div class="fr-p">2,463</div><a class="fr-l" href="https://kiwi.com/u/6uwgjm3" target="_blank" rel="noopener noreferrer">Book<span class="sr-only"> Tue 16 Mar</span></a></li>
-<li class="fr"><div class="fr-d"><strong>Thu 8 Apr &rarr; Mon 19 Apr</strong><span>10 nights &middot; Turkish Airlines + Wizz Air &middot; personal item only &middot; likely separate tickets</span></div><div class="fr-p">2,634</div><a class="fr-l" href="https://kiwi.com/u/dfgvz6" target="_blank" rel="noopener noreferrer">Book<span class="sr-only"> Thu 8 Apr</span></a></li>
+
+  <div class="ph-pair" id="photos" data-feature="photos"></div>
+
+  <section class="block" id="compare" data-feature="comparison" aria-labelledby="compare-title">
+    <h2 id="compare-title" tabindex="-1">Compare destinations</h2>
+    <p class="sub-p">Sorted by the cheapest fare with one checked bag. Stops, travel time and cheapest month belong to that same fare, so every row compares like with like.</p>
+    <div class="tablewrap" tabindex="0" role="region" aria-labelledby="compare-title">
+      <table>
+        <thead><tr><th scope="col">Destination</th><th scope="col">No bag asked for</th><th scope="col">With checked bag</th><th scope="col">Stops</th><th scope="col">Travel time</th><th scope="col">Cheapest month</th><th scope="col">Checked on</th></tr></thead>
+        <tbody id="compare-rows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="block" aria-labelledby="about-title">
+    <h2 id="about-title">About these prices</h2>
+    <ul class="fine about">
+      <li>Fares come from Kiwi.com searches for one adult in economy, one search per week of departures. They change often, so confirm the price and bag allowance before you pay.</li>
+      <li>Each search returns its 15 cheapest results. A day marked "-" had no fare among them, which does not mean there are no flights.</li>
+      <li>Kiwi.com is asked to leave out self-transfer fares, except in itineraries that say so. Its own search page may still show them.</li>
+      <li>Links open a live Kiwi.com search for the same route and dates, not a held price.</li>
     </ul>
-  </section>
-  <section class="block" aria-labelledby="bud-legs">
-    <h2 id="bud-legs">Build it from legs: MYR 2,300</h2>
-    <p class="sub-p">Fly KUL to Istanbul non-stop, take a Wizz Air hop to Budapest and back, then fly home. That is MYR 98 cheaper than the best single ticket, and the long-haul flights carry a checked bag. The three tickets are separate, so book the Wizz Air legs only after the Turkish Airlines fare is secured.</p>
-<ul class="flist"><li class="fr"><div class="fr-d"><strong>KUL &harr; IST return, Turkish Airlines</strong><span>Tue 9 Feb to Thu 18 Feb, non-stop, cabin and checked bag included</span></div><div class="fr-p">1,925</div><a class="fr-l" href="https://kiwi.com/u/37nmgh" target="_blank" rel="noopener noreferrer">Book</a></li><li class="fr"><div class="fr-d"><strong>IST &rarr; BUD, Wizz Air</strong><span>Wed 10 Feb 09:55 &rarr; 10:00 &middot; personal item only</span></div><div class="fr-p">185</div><a class="fr-l" href="https://kiwi.com/u/zf634c" target="_blank" rel="noopener noreferrer">Book</a></li><li class="fr"><div class="fr-d"><strong>BUD &rarr; IST, Wizz Air</strong><span>Sat 13 Feb 12:55 &rarr; 17:10 &middot; personal item only</span></div><div class="fr-p">190</div><a class="fr-l" href="https://kiwi.com/u/zctsjky" target="_blank" rel="noopener noreferrer">Book</a></li></ul>
-  </section>
-  <section class="block" aria-labelledby="bud-bag">
-    <h2 id="bud-bag">With a checked bag on one ticket</h2>
-    <p class="sub-p">Turkish Airlines on every leg, so one booking and one set of protections. Cheapest dates with a checked bag.</p>
-    <ul class="flist">
-<li class="fr"><div class="fr-d"><strong>Wed 10 Mar &rarr; Mon 15 Mar</strong><span>5 nights &middot; Turkish Airlines &middot; checked bag included</span></div><div class="fr-p">2,641</div><a class="fr-l" href="https://kiwi.com/u/dv843w" target="_blank" rel="noopener noreferrer">Book<span class="sr-only"> Wed 10 Mar</span></a></li>
-<li class="fr"><div class="fr-d"><strong>Mon 5 Apr &rarr; Thu 15 Apr</strong><span>10 nights &middot; Turkish Airlines &middot; checked bag included</span></div><div class="fr-p">2,641</div><a class="fr-l" href="https://kiwi.com/u/nbvs93" target="_blank" rel="noopener noreferrer">Book<span class="sr-only"> Mon 5 Apr</span></a></li>
-<li class="fr"><div class="fr-d"><strong>Wed 28 Apr &rarr; Wed 5 May</strong><span>7 nights &middot; Turkish Airlines &middot; checked bag included</span></div><div class="fr-p">2,641</div><a class="fr-l" href="https://kiwi.com/u/pk29vz" target="_blank" rel="noopener noreferrer">Book<span class="sr-only"> Wed 28 Apr</span></a></li>
-<li class="fr"><div class="fr-d"><strong>Wed 28 Apr &rarr; Wed 12 May</strong><span>14 nights &middot; Turkish Airlines &middot; checked bag included</span></div><div class="fr-p">2,641</div><a class="fr-l" href="https://kiwi.com/u/byrf4yg" target="_blank" rel="noopener noreferrer">Book<span class="sr-only"> Wed 28 Apr</span></a></li>
-<li class="fr"><div class="fr-d"><strong>Tue 19 Jan &rarr; Mon 25 Jan</strong><span>6 nights &middot; Turkish Airlines &middot; checked bag included</span></div><div class="fr-p">2,660</div><a class="fr-l" href="https://kiwi.com/u/xpygcfd" target="_blank" rel="noopener noreferrer">Book<span class="sr-only"> Tue 19 Jan</span></a></li>
-    </ul>
-  </section>
-  <section class="block" aria-labelledby="bud-about">
-    <h2 id="bud-about">About these prices</h2>
-    <details class="more" open>
-      <summary>What was and was not checked</summary>
-      <ul class="fine">
-        <li>Kiwi.com search for KUL to BUD return, 5-14 nights, departing 17 Nov 2026 to 30 Apr 2027, six monthly searches, 90 unique itineraries. Raw results are in <code>data/budapest/</code>.</li>
-        <li>Kiwi marks Turkish Airlines plus Wizz Air itineraries as one booking, but they are almost certainly separate airline tickets. This is an inference, not confirmed on the booking page.</li>
-        <li>The Google Flights check with the <code>fli</code> tool returned no results, even for a control route, so it was dropped. Nothing here is cross-checked against Google Flights.</li>
-        <li>Cached fares on Kayak and FlightsFinder show return fares near MYR 2,150-2,200. They are snapshots and were not verified.</li>
-        <li>Fares change often. Confirm the price and bag allowance before you pay.</li>
-      </ul>
-    </details>
   </section>
 </main>
-</div>
 
 <footer>
   <div class="wrap">
-    <p>Prices are as returned by Kiwi.com on 16 Nov 2026 and are not guaranteed. Raw search results are in the <code>data/</code> folder, and <code>kiwi-search.ps1</code> reruns a search.</p>
+    <p>Prices are not guaranteed. Each one shows the date it was checked.</p>
   </div>
 </footer>
-
-
 <script>
-(function(){
-var DATA=[{"d":"2026-11-17","p":3550,"c":"TK","o":["TK63","10:10","16:40","IST"],"r":["TK62","2026-11-25","17:15","08:30","2026-11-26","IST"],"l":"https://kiwi.com/u/9mtg9q3"},{"d":"2026-11-18","p":3113,"c":"D7","o":["D7604","09:20","16:05","SAW"],"r":["D7605","2026-11-25","17:20","08:45","2026-11-26","SAW"],"l":"https://kiwi.com/u/vqkkq4"},{"d":"2026-11-20","p":3109,"c":"D7","o":["D7604","09:20","16:05","SAW"],"r":["D7605","2026-11-27","17:20","08:45","2026-11-28","SAW"],"l":"https://kiwi.com/u/cspw8h"},{"d":"2026-11-22","p":2599,"c":"D7","o":["D7604","09:20","16:05","SAW"],"r":["TK62","2026-11-29","17:15","08:30","2026-11-30","IST"],"l":"https://kiwi.com/u/5r5z4s3"},{"d":"2026-11-23","p":2556,"c":"D7","o":["D7604","09:20","16:05","SAW"],"r":["TK62","2026-12-01","17:15","08:30","2026-12-02","IST"],"l":"https://kiwi.com/u/x9rfcf"},{"d":"2026-11-25","p":2549,"c":"D7","o":["D7604","09:20","16:05","SAW"],"r":["TK62","2026-12-03","17:15","08:30","2026-12-04","IST"],"l":"https://kiwi.com/u/mcgsyu"},{"d":"2026-11-27","p":2740,"c":"D7","o":["D7604","09:20","16:05","SAW"],"r":["TK60","2026-12-04","01:50","17:20","2026-12-04","IST"],"l":"https://kiwi.com/u/9yfybhg"},{"d":"2026-11-29","p":2661,"c":"D7","o":["D7604","09:20","16:05","SAW"],"r":["TK462","2026-12-06","17:15","08:30","2026-12-07","IST"],"l":"https://kiwi.com/u/6ytfd3"},{"d":"2026-11-30","p":2654,"c":"D7","o":["D7604","09:20","16:05","SAW"],"r":["TK62","2026-12-07","15:20","06:35","2026-12-08","IST"],"l":"https://kiwi.com/u/h595tr"},{"d":"2026-12-01","p":4014,"c":"TK","o":["TK63","10:10","16:40","IST"],"r":["TK60","2026-12-08","01:50","17:20","2026-12-08","IST"],"l":"https://kiwi.com/u/5fdthv"},{"d":"2026-12-02","p":2850,"c":"D7","o":["D7604","09:20","16:05","SAW"],"r":["D7605","2026-12-09","17:20","08:45","2026-12-10","SAW"],"l":"https://kiwi.com/u/bk6j6k"},{"d":"2026-12-03","p":4867,"c":"TK","o":["TK63","10:10","16:40","IST"],"r":["TK60","2026-12-10","01:50","17:20","2026-12-10","IST"],"l":"https://kiwi.com/u/w86uyc"},{"d":"2026-12-04","p":3345,"c":"D7","o":["D7604","09:20","16:05","SAW"],"r":["D7605","2026-12-11","17:20","08:45","2026-12-12","SAW"],"l":"https://kiwi.com/u/kpsgjz"},{"d":"2026-12-06","p":2898,"c":"D7","o":["D7604","09:20","16:05","SAW"],"r":["D7605","2026-12-14","17:20","08:45","2026-12-15","SAW"],"l":"https://kiwi.com/u/fupztzr"},{"d":"2026-12-07","p":2747,"c":"D7","o":["D7604","09:20","16:05","SAW"],"r":["D7605","2026-12-14","17:20","08:45","2026-12-15","SAW"],"l":"https://kiwi.com/u/bk87yrw"},{"d":"2026-12-08","p":3683,"c":"TK","o":["TK61","23:45","06:10","IST"],"r":["D7605","2026-12-16","17:20","08:45","2026-12-17","SAW"],"l":"https://kiwi.com/u/365f8jn"},{"d":"2026-12-09","p":3006,"c":"D7","o":["D7604","09:20","16:05","SAW"],"r":["D7605","2026-12-16","17:20","08:45","2026-12-17","SAW"],"l":"https://kiwi.com/u/vh95uz"},{"d":"2026-12-10","p":4772,"c":"TK","o":["TK63","08:15","14:40","IST"],"r":["PCPC7615","2026-12-18","17:20","08:45","2026-12-19","SAW"],"l":"https://kiwi.com/u/kcp66w"},{"d":"2026-12-11","p":3464,"c":"D7","o":["D7604","09:20","16:05","SAW"],"r":["D7605","2026-12-18","17:20","08:45","2026-12-19","SAW"],"l":"https://kiwi.com/u/6kvtrg"},{"d":"2026-12-13","p":4066,"c":"D7","o":["D7604","09:20","16:05","SAW"],"r":["PCPC7615","2026-12-20","17:20","08:45","2026-12-21","SAW"],"l":"https://kiwi.com/u/gww9uxb"},{"d":"2026-12-14","p":4118,"c":"D7","o":["D7604","09:20","16:05","SAW"],"r":["D7605","2026-12-21","17:20","08:45","2026-12-22","SAW"],"l":"https://kiwi.com/u/dtfmxs4"},{"d":"2026-12-16","p":3824,"c":"D7","o":["D7604","09:20","16:05","SAW"],"r":["PCPC7615","2026-12-23","17:20","08:45","2026-12-24","SAW"],"l":"https://kiwi.com/u/qnmd2v"},{"d":"2026-12-18","p":3378,"c":"D7","o":["D7604","09:20","16:05","SAW"],"r":["D7605","2026-12-25","17:20","08:45","2026-12-26","SAW"],"l":"https://kiwi.com/u/srqb2j"},{"d":"2026-12-20","p":4227,"c":"D7","o":["D7604","09:20","16:05","SAW"],"r":["PCPC7615","2026-12-27","17:20","08:45","2026-12-28","SAW"],"l":"https://kiwi.com/u/582mvh2"},{"d":"2026-12-21","p":3949,"c":"D7","o":["D7604","09:20","16:05","SAW"],"r":["D7605","2026-12-28","17:20","08:45","2026-12-29","SAW"],"l":"https://kiwi.com/u/z73wn7"},{"d":"2026-12-25","p":3222,"c":"D7","o":["D7604","09:20","16:05","SAW"],"r":["D7605","2027-01-01","17:20","08:45","2027-01-02","SAW"],"l":"https://kiwi.com/u/xprdq7m"},{"d":"2026-12-26","p":3169,"c":"TK","o":["TK63","08:15","14:40","IST"],"r":["D7605","2027-01-03","17:20","08:45","2027-01-04","SAW"],"l":"https://kiwi.com/u/5vnndm2"},{"d":"2026-12-27","p":2746,"c":"D7","o":["D7604","09:20","16:05","SAW"],"r":["D7605","2027-01-04","17:20","08:45","2027-01-05","SAW"],"l":"https://kiwi.com/u/x8n4udt"},{"d":"2026-12-28","p":2811,"c":"TK","o":["TK61","23:45","06:10","IST"],"r":["D7605","2027-01-06","17:20","08:45","2027-01-07","SAW"],"l":"https://kiwi.com/u/ktqb7xh"},{"d":"2026-12-29","p":2605,"c":"TK","o":["TK63","08:15","14:40","IST"],"r":["D7605","2027-01-06","17:20","08:45","2027-01-07","SAW"],"l":"https://kiwi.com/u/2j6xv7"},{"d":"2026-12-30","p":2605,"c":"TK","o":["TK63","08:15","14:40","IST"],"r":["D7605","2027-01-06","17:20","08:45","2027-01-07","SAW"],"l":"https://kiwi.com/u/kwur38m"},{"d":"2026-12-31","p":3139,"c":"TK","o":["TK63","08:15","14:40","IST"],"r":["D7605","2027-01-08","17:20","08:45","2027-01-09","SAW"],"l":"https://kiwi.com/u/fw9nx9q"},{"d":"2027-01-01","p":2783,"c":"D7","o":["D7604","09:20","16:05","SAW"],"r":["D7605","2027-01-08","17:20","08:45","2027-01-09","SAW"],"l":"https://kiwi.com/u/2b6frv"},{"d":"2027-01-03","p":2861,"c":"D7","o":["D7604","09:20","16:05","SAW"],"r":["TK62","2027-01-11","15:20","06:35","2027-01-12","IST"],"l":"https://kiwi.com/u/kcf57j"},{"d":"2027-01-04","p":2817,"c":"D7","o":["D7604","09:20","16:05","SAW"],"r":["TK62","2027-01-12","15:20","06:35","2027-01-13","IST"],"l":"https://kiwi.com/u/xvmj5fb"},{"d":"2027-01-06","p":2816,"c":"D7","o":["D7604","09:20","16:05","SAW"],"r":["TK62","2027-01-13","15:20","06:35","2027-01-14","IST"],"l":"https://kiwi.com/u/769mrz"},{"d":"2027-01-08","p":3167,"c":"D7","o":["D7604","09:20","16:05","SAW"],"r":["TK62","2027-01-15","15:20","06:35","2027-01-16","IST"],"l":"https://kiwi.com/u/bbqjrv"},{"d":"2027-01-10","p":3082,"c":"D7","o":["D7604","09:20","16:05","SAW"],"r":["TK62","2027-01-17","15:20","06:35","2027-01-18","IST"],"l":"https://kiwi.com/u/t3xk4wz"},{"d":"2027-01-11","p":2824,"c":"D7","o":["D7604","09:20","16:05","SAW"],"r":["TK62","2027-01-19","15:20","06:35","2027-01-20","IST"],"l":"https://kiwi.com/u/p3f8235"},{"d":"2027-01-13","p":2661,"c":"D7","o":["D7604","09:20","16:05","SAW"],"r":["TK62","2027-01-21","15:20","06:35","2027-01-22","IST"],"l":"https://kiwi.com/u/u994vk"},{"d":"2027-01-14","p":2293,"c":"TK","o":["TK63","08:15","14:40","IST"],"r":["TK62","2027-01-21","15:20","06:35","2027-01-22","IST"],"l":"https://kiwi.com/u/ybwvwj"},{"d":"2027-01-15","p":2376,"c":"TK","o":["TK63","08:15","14:40","IST"],"r":["TK62","2027-01-22","15:20","06:35","2027-01-23","IST"],"l":"https://kiwi.com/u/xu8j2sy"},{"d":"2027-01-17","p":2541,"c":"D7","o":["D7604","09:20","16:05","SAW"],"r":["TK62","2027-01-25","15:20","06:35","2027-01-26","IST"],"l":"https://kiwi.com/u/6bgdm7f"},{"d":"2027-01-18","p":2544,"c":"D7","o":["D7604","09:20","16:05","SAW"],"r":["TK62","2027-01-25","15:20","06:35","2027-01-26","IST"],"l":"https://kiwi.com/u/8nn9bhm"},{"d":"2027-01-20","p":2458,"c":"TK","o":["TK61","23:45","06:10","IST"],"r":["D7605","2027-01-29","17:20","08:45","2027-01-30","SAW"],"l":"https://kiwi.com/u/k9rnt7"},{"d":"2027-01-25","p":2006,"c":"TK","o":["TK63","08:15","14:40","IST"],"r":["TK62","2027-02-02","15:20","06:35","2027-02-03","IST"],"l":"https://kiwi.com/u/f8u33g"},{"d":"2027-01-26","p":1925,"c":"TK","o":["TK63","08:15","14:40","IST"],"r":["TK62","2027-02-02","15:20","06:35","2027-02-03","IST"],"l":"https://kiwi.com/u/kgv9326"},{"d":"2027-01-27","p":1925,"c":"TK","o":["TK63","08:15","14:40","IST"],"r":["TK62","2027-02-03","15:20","06:35","2027-02-04","IST"],"l":"https://kiwi.com/u/hw743j"},{"d":"2027-02-01","p":2006,"c":"TK","o":["TK63","08:15","14:40","IST"],"r":["TK62","2027-02-08","15:20","06:35","2027-02-09","IST"],"l":"https://kiwi.com/u/4m979w"},{"d":"2027-02-02","p":2562,"c":"TK","o":["TK61","23:45","06:10","IST"],"r":["TK62","2027-02-11","15:20","06:35","2027-02-12","IST"],"l":"https://kiwi.com/u/hfrgtf"},{"d":"2027-02-03","p":2612,"c":"D7","o":["D7604","09:20","16:05","SAW"],"r":["TK62","2027-02-11","15:20","06:35","2027-02-12","IST"],"l":"https://kiwi.com/u/vt2bj6"},{"d":"2027-02-04","p":2544,"c":"TK","o":["TK63","08:15","14:40","IST"],"r":["TK62","2027-02-11","15:20","06:35","2027-02-12","IST"],"l":"https://kiwi.com/u/2cumjzt"},{"d":"2027-02-07","p":2562,"c":"TK","o":["TK61","23:45","06:10","IST"],"r":["TK62","2027-02-15","15:20","06:35","2027-02-16","IST"],"l":"https://kiwi.com/u/4sdustz"},{"d":"2027-02-08","p":2539,"c":"TK","o":["TK63","08:15","14:40","IST"],"r":["TK62","2027-02-15","15:20","06:35","2027-02-16","IST"],"l":"https://kiwi.com/u/zx6br7"},{"d":"2027-02-09","p":1925,"c":"TK","o":["TK63","08:15","14:40","IST"],"r":["TK62","2027-02-16","15:20","06:35","2027-02-17","IST"],"l":"https://kiwi.com/u/j5c2qjy"},{"d":"2027-02-10","p":1927,"c":"TK","o":["TK63","08:15","14:40","IST"],"r":["TK62","2027-02-17","15:20","06:35","2027-02-18","IST"],"l":"https://kiwi.com/u/n24mbvm"},{"d":"2027-02-11","p":1925,"c":"TK","o":["TK63","08:15","14:40","IST"],"r":["TK62","2027-02-18","15:20","06:35","2027-02-19","IST"],"l":"https://kiwi.com/u/puwc3d"},{"d":"2027-02-12","p":2533,"c":"TK","o":["TK63","08:15","14:40","IST"],"r":["TK62","2027-02-19","15:20","06:35","2027-02-20","IST"],"l":"https://kiwi.com/u/vygh3w8"},{"d":"2027-02-15","p":2535,"c":"TK","o":["TK63","08:15","14:40","IST"],"r":["TK62","2027-02-23","15:20","06:35","2027-02-24","IST"],"l":"https://kiwi.com/u/mu6ws5"},{"d":"2027-02-16","p":2015,"c":"TK","o":["TK61","23:45","06:10","IST"],"r":["TK62","2027-02-24","15:20","06:35","2027-02-25","IST"],"l":"https://kiwi.com/u/jm5m3x3"},{"d":"2027-02-17","p":1925,"c":"TK","o":["TK63","08:15","14:40","IST"],"r":["TK62","2027-02-24","15:20","06:35","2027-02-25","IST"],"l":"https://kiwi.com/u/uvp96pf"},{"d":"2027-02-18","p":1928,"c":"TK","o":["TK63","08:15","14:40","IST"],"r":["TK62","2027-02-25","15:20","06:35","2027-02-26","IST"],"l":"https://kiwi.com/u/ur9db3h"},{"d":"2027-02-22","p":2521,"c":"D7","o":["D7604","09:20","16:05","SAW"],"r":["TK62","2027-03-02","15:20","06:35","2027-03-03","IST"],"l":"https://kiwi.com/u/n96uj5r"},{"d":"2027-02-23","p":2451,"c":"TK","o":["TK63","08:15","14:40","IST"],"r":["TK62","2027-03-03","15:20","06:35","2027-03-04","IST"],"l":"https://kiwi.com/u/rcshgu4"},{"d":"2027-02-24","p":2451,"c":"TK","o":["TK63","08:15","14:40","IST"],"r":["TK62","2027-03-03","15:20","06:35","2027-03-04","IST"],"l":"https://kiwi.com/u/r5ynr6"},{"d":"2027-02-25","p":2480,"c":"TK","o":["TK63","08:15","14:40","IST"],"r":["TK62","2027-03-04","15:20","06:35","2027-03-05","IST"],"l":"https://kiwi.com/u/2qkp6t"},{"d":"2027-02-26","p":2603,"c":"D7","o":["D7604","09:20","16:05","SAW"],"r":["TK62","2027-03-05","15:20","06:35","2027-03-06","IST"],"l":"https://kiwi.com/u/sh3rq5u"},{"d":"2027-03-01","p":2602,"c":"D7","o":["D7604","09:20","16:05","SAW"],"r":["TK62","2027-03-09","15:20","06:35","2027-03-10","IST"],"l":"https://kiwi.com/u/p8h3jxs"},{"d":"2027-03-02","p":2731,"c":"TK","o":["TK63","08:15","14:40","IST"],"r":["TK62","2027-03-10","15:20","06:35","2027-03-11","IST"],"l":"https://kiwi.com/u/gyznysb"},{"d":"2027-03-03","p":2615,"c":"D7","o":["D7604","09:20","16:05","SAW"],"r":["TK62","2027-03-10","15:20","06:35","2027-03-11","IST"],"l":"https://kiwi.com/u/gvb3g6"},{"d":"2027-03-07","p":2123,"c":"TK","o":["TK61","23:45","06:10","IST"],"r":["TK62","2027-03-16","15:20","06:35","2027-03-17","IST"],"l":"https://kiwi.com/u/fgcttfh"},{"d":"2027-03-08","p":2376,"c":"TK","o":["TK63","08:15","14:40","IST"],"r":["TK62","2027-03-15","15:20","06:35","2027-03-16","IST"],"l":"https://kiwi.com/u/mtxr4jv"},{"d":"2027-03-10","p":2544,"c":"TK","o":["TK61","23:45","06:10","IST"],"r":["TK62","2027-03-19","15:20","06:35","2027-03-20","IST"],"l":"https://kiwi.com/u/drmxm2"},{"d":"2027-03-11","p":1925,"c":"TK","o":["TK63","08:15","14:40","IST"],"r":["TK62","2027-03-19","15:20","06:35","2027-03-20","IST"],"l":"https://kiwi.com/u/nbjj3b2"},{"d":"2027-03-12","p":2378,"c":"TK","o":["TK63","08:15","14:40","IST"],"r":["TK62","2027-03-19","15:20","06:35","2027-03-20","IST"],"l":"https://kiwi.com/u/b9srt3"},{"d":"2027-03-14","p":2293,"c":"TK","o":["TK61","23:45","06:10","IST"],"r":["TK62","2027-03-22","15:20","06:35","2027-03-23","IST"],"l":"https://kiwi.com/u/6y4rg5t"},{"d":"2027-03-15","p":2096,"c":"TK","o":["TK61","23:45","06:10","IST"],"r":["TK62","2027-03-23","15:20","06:35","2027-03-24","IST"],"l":"https://kiwi.com/u/u86jmp"},{"d":"2027-03-17","p":2295,"c":"TK","o":["TK61","23:45","06:10","IST"],"r":["TK62","2027-03-25","15:20","06:35","2027-03-26","IST"],"l":"https://kiwi.com/u/mgjwpmw"},{"d":"2027-03-19","p":2006,"c":"TK","o":["TK63","08:15","14:40","IST"],"r":["TK62","2027-03-26","15:20","06:35","2027-03-27","IST"],"l":"https://kiwi.com/u/uztj6w"},{"d":"2027-03-21","p":1925,"c":"TK","o":["TK63","08:15","14:40","IST"],"r":["TK62","2027-03-29","16:00","07:15","2027-03-30","IST"],"l":"https://kiwi.com/u/5kbdycv"},{"d":"2027-03-22","p":2094,"c":"TK","o":["TK61","23:45","06:10","IST"],"r":["TK62","2027-03-31","16:00","07:15","2027-04-01","IST"],"l":"https://kiwi.com/u/v73z2mt"},{"d":"2027-03-23","p":1925,"c":"TK","o":["TK63","08:15","14:40","IST"],"r":["TK62","2027-03-30","16:00","07:15","2027-03-31","IST"],"l":"https://kiwi.com/u/vfzgq46"},{"d":"2027-03-24","p":1925,"c":"TK","o":["TK63","08:15","14:40","IST"],"r":["TK62","2027-03-31","16:00","07:15","2027-04-01","IST"],"l":"https://kiwi.com/u/vufuk6"},{"d":"2027-03-25","p":2451,"c":"TK","o":["TK63","08:15","14:40","IST"],"r":["TK62","2027-04-01","16:00","07:15","2027-04-02","IST"],"l":"https://kiwi.com/u/u59gppg"},{"d":"2027-03-28","p":2451,"c":"TK","o":["TK63","10:10","16:00","IST"],"r":["TK62","2027-04-05","16:00","07:15","2027-04-06","IST"],"l":"https://kiwi.com/u/b2m6jd2"},{"d":"2027-03-29","p":2560,"c":"TK","o":["TK63","08:55","14:50","IST"],"r":["TK62","2027-04-06","16:00","07:15","2027-04-07","IST"],"l":"https://kiwi.com/u/vwhvn7"},{"d":"2027-03-30","p":2562,"c":"TK","o":["TK61","23:10","05:00","IST"],"r":["TK62","2027-04-07","16:00","07:15","2027-04-08","IST"],"l":"https://kiwi.com/u/bstf3x2"},{"d":"2027-04-01","p":2559,"c":"TK","o":["TK63","08:55","14:50","IST"],"r":["TK62","2027-04-09","16:00","07:15","2027-04-10","IST"],"l":"https://kiwi.com/u/6kskrkr"},{"d":"2027-04-02","p":2389,"c":"TK","o":["TK63","08:55","14:50","IST"],"r":["TK62","2027-04-09","16:00","07:15","2027-04-10","IST"],"l":"https://kiwi.com/u/jjbbn3"},{"d":"2027-04-05","p":2017,"c":"TK","o":["TK63","08:55","14:50","IST"],"r":["TK62","2027-04-12","16:00","07:15","2027-04-13","IST"],"l":"https://kiwi.com/u/chb9kmv"},{"d":"2027-04-06","p":2137,"c":"TK","o":["TK61","23:10","05:00","IST"],"r":["TK62","2027-04-14","16:00","07:15","2027-04-15","IST"],"l":"https://kiwi.com/u/us2kx6b"},{"d":"2027-04-07","p":1936,"c":"TK","o":["TK63","08:55","14:50","IST"],"r":["TK62","2027-04-15","16:00","07:15","2027-04-16","IST"],"l":"https://kiwi.com/u/x5xqr3"},{"d":"2027-04-08","p":2025,"c":"TK","o":["TK61","23:10","05:00","IST"],"r":["TK62","2027-04-16","16:00","07:15","2027-04-17","IST"],"l":"https://kiwi.com/u/z5p65v"},{"d":"2027-04-09","p":2376,"c":"TK","o":["TK63","08:55","14:50","IST"],"r":["TK62","2027-04-16","16:00","07:15","2027-04-17","IST"],"l":"https://kiwi.com/u/kkngtg4"},{"d":"2027-04-10","p":2442,"c":"TK","o":["TK61","23:10","05:00","IST"],"r":["TK62","2027-04-18","16:00","07:15","2027-04-19","IST"],"l":"https://kiwi.com/u/gwqs5w9"},{"d":"2027-04-11","p":2015,"c":"TK","o":["TK61","23:10","05:00","IST"],"r":["TK62","2027-04-20","16:00","07:15","2027-04-21","IST"],"l":"https://kiwi.com/u/swxhkw"},{"d":"2027-04-14","p":2397,"c":"TK","o":["TK63","08:55","14:50","IST"],"r":["TK60","2027-04-21","01:45","17:15","2027-04-21","IST"],"l":"https://kiwi.com/u/3h52dh"},{"d":"2027-04-15","p":1927,"c":"TK","o":["TK63","08:55","14:50","IST"],"r":["TK62","2027-04-23","16:00","07:15","2027-04-24","IST"],"l":"https://kiwi.com/u/hhg489"},{"d":"2027-04-18","p":2652,"c":"D7","o":["D7604","10:00","16:05","SAW"],"r":["TK62","2027-04-26","16:00","07:15","2027-04-27","IST"],"l":"https://kiwi.com/u/hw8fh4"},{"d":"2027-04-19","p":2604,"c":"TK","o":["TK63","08:55","14:50","IST"],"r":["TK62","2027-04-26","16:00","07:15","2027-04-27","IST"],"l":"https://kiwi.com/u/p4yxpz"},{"d":"2027-04-20","p":2293,"c":"TK","o":["TK63","08:55","14:50","IST"],"r":["TK62","2027-04-27","16:00","07:15","2027-04-28","IST"],"l":"https://kiwi.com/u/xv77g3j"},{"d":"2027-04-21","p":1925,"c":"TK","o":["TK63","08:55","14:50","IST"],"r":["TK62","2027-04-29","16:00","07:15","2027-04-30","IST"],"l":"https://kiwi.com/u/fcr87r"},{"d":"2027-04-22","p":1925,"c":"TK","o":["TK63","08:55","14:50","IST"],"r":["TK62","2027-04-30","16:00","07:15","2027-05-01","IST"],"l":"https://kiwi.com/u/5sq5d3m"},{"d":"2027-04-23","p":2376,"c":"TK","o":["TK63","08:55","14:50","IST"],"r":["TK62","2027-04-30","16:00","07:15","2027-05-01","IST"],"l":"https://kiwi.com/u/3s2qh3"},{"d":"2027-04-27","p":2482,"c":"TK","o":["TK63","08:55","14:50","IST"],"r":["TK62","2027-05-04","16:00","07:15","2027-05-05","IST"],"l":"https://kiwi.com/u/jg2dzyd"},{"d":"2027-04-28","p":1936,"c":"TK","o":["TK63","08:55","14:50","IST"],"r":["TK62","2027-05-05","16:00","07:15","2027-05-06","IST"],"l":"https://kiwi.com/u/r4guvp"},{"d":"2027-04-29","p":1936,"c":"TK","o":["TK63","08:55","14:50","IST"],"r":["TK62","2027-05-06","16:00","07:15","2027-05-07","IST"],"l":"https://kiwi.com/u/wu7cfz"},{"d":"2027-04-30","p":2262,"c":"TK","o":["TK61","23:10","05:00","IST"],"r":["TK60","2027-05-08","01:45","17:15","2027-05-08","IST"],"l":"https://kiwi.com/u/zxh2fft"}];
-var MONTHS=[[2026,10],[2026,11],[2027,0],[2027,1],[2027,2],[2027,3]];
-var MN=['January','February','March','April','May','June','July','August','September','October','November','December'];
-var AIR={TK:'Turkish Airlines',D7:'AirAsia X'};
-var APT={IST:'Istanbul Airport (IST)',SAW:'Sabiha Gokcen (SAW)',KUL:'Kuala Lumpur (KUL)'};
-var by={},prices=[];
-DATA.forEach(function(x){by[x.d]=x;prices.push(x.p)});
-prices.sort(function(a,b){return a-b});
-var lo=prices[Math.floor(prices.length/3)],hi=prices[Math.floor(prices.length*2/3)],min=prices[0];
-var START='2026-11-17',END='2027-04-30';
-var el=function(i){return document.getElementById(i)};
-var monthsEl=el('months'),fareEl=el('fare'),prev=el('prev'),next=el('next'),rangeEl=el('range');
-var mq=window.matchMedia('(min-width:44rem)');
-var idx=0,sel=null,per=2;
-function pad(n){return n<10?'0'+n:''+n}
-function key(y,m,d){return y+'-'+pad(m+1)+'-'+pad(d)}
-function fmt(n){return n.toLocaleString('en-US')}
-function longDate(s){var p=s.split('-');var dt=new Date(Date.UTC(+p[0],+p[1]-1,+p[2]));return dt.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric',timeZone:'UTC'})}
-function shortDate(s){var p=s.split('-');var dt=new Date(Date.UTC(+p[0],+p[1]-1,+p[2]));return dt.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'})}
-function tier(p){return p<=lo?'low':(p>=hi?'high':'mid')}
-function nights(x){var a=Date.parse(x.d),b=Date.parse(x.r[1]);return Math.round((b-a)/864e5)}
-function monthMin(y,m){var v=null;DATA.forEach(function(x){var p=x.d.split('-');if(+p[0]===y&&+p[1]-1===m&&(v===null||x.p<v))v=x.p});return v}
-function render(){
-  per=mq.matches?2:1;
-  if(idx>MONTHS.length-per)idx=MONTHS.length-per;
-  monthsEl.className='months'+(per===2?' two':'');
-  monthsEl.innerHTML='';
-  for(var k=0;k<per;k++){
-    var ym=MONTHS[idx+k],y=ym[0],m=ym[1];
-    var wrap=document.createElement('div');wrap.className='month';
-    var mm=monthMin(y,m);
-    var h=document.createElement('h3');h.innerHTML=MN[m]+' '+y+(mm?'<small>from '+fmt(mm)+'</small>':'');
-    wrap.appendChild(h);
-    var g=document.createElement('div');g.className='grid';
-    ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].forEach(function(w){var s=document.createElement('div');s.className='dow';s.textContent=w;g.appendChild(s)});
-    var first=(new Date(Date.UTC(y,m,1)).getUTCDay()+6)%7;
-    var dim=new Date(Date.UTC(y,m+1,0)).getUTCDate();
-    for(var b=0;b<first;b++){var bl=document.createElement('div');bl.className='blank';g.appendChild(bl)}
-    for(var d=1;d<=dim;d++){
-      var ks=key(y,m,d),x=by[ks];
-      var btn=document.createElement('button');btn.type='button';
-      var inRange=ks>=START&&ks<=END;
-      var label=shortDate(ks)+' '+y;
-      if(!inRange){btn.className='day out';btn.disabled=true;btn.innerHTML='<span class="n">'+d+'</span><span class="pr">&nbsp;</span>';btn.setAttribute('aria-label',label+', outside search window')}
-      else if(!x){btn.className='day na';btn.disabled=true;btn.innerHTML='<span class="n">'+d+'</span><span class="pr">&ndash;</span>';btn.setAttribute('aria-label',label+', no fare found')}
-      else{
-        btn.className='day '+tier(x.p)+(x.p===min?' best':'');
-        btn.innerHTML='<span class="n">'+d+'</span><span class="pr">'+fmt(x.p)+'</span>';
-        btn.setAttribute('aria-label',label+', MYR '+fmt(x.p)+', '+AIR[x.o[0].slice(0,2)]+', return '+shortDate(x.r[1]));
-        btn.setAttribute('aria-pressed',sel===ks?'true':'false');
-        btn.dataset.d=ks;
-        btn.addEventListener('click',function(){select(this.dataset.d,false)});
-      }
-      g.appendChild(btn);
-    }
-    wrap.appendChild(g);monthsEl.appendChild(wrap);
-  }
-  var a=MONTHS[idx],z=MONTHS[idx+per-1];
-  rangeEl.textContent=MN[a[1]].slice(0,3)+' '+a[0]+(per>1?' \u2013 '+MN[z[1]].slice(0,3)+' '+z[0]:'');
-  prev.disabled=idx===0;next.disabled=idx>=MONTHS.length-per;
+// If the page script never arrives or cannot run, say so instead of showing "Loading" for ever.
+function noScript() {
+  document.getElementById('lede').textContent = 'This page could not start.';
+  document.getElementById('notice').innerHTML = '<p>Check your connection, or try a newer browser.</p><button type="button" class="ghost" onclick="location.reload()">Reload</button>';
+  document.getElementById('notice').hidden = false;
 }
-function select(ks,scroll){
-  sel=ks;var x=by[ks];
-  var p=ks.split('-'),mi=MONTHS.findIndex(function(a){return a[0]===+p[0]&&a[1]===+p[1]-1});
-  if(mi<idx||mi>idx+per-1)idx=Math.min(mi,MONTHS.length-per);
-  render();showFare(x);
-  if(scroll){var b=monthsEl.querySelector('[data-d="'+ks+'"]');if(b)b.focus({preventScroll:true})}
-}
-function showFare(x){
-  var sub=x.p===min?'Lowest fare in the window':(x.p<=lo?'Cheaper than most dates':(x.p>=hi?'Higher than most dates':'Typical for this window'));
-  var both=x.o[0].slice(0,2)==='TK'&&x.r[0].slice(0,2)==='TK';var bag=both?'1 checked bag + cabin bag included':'1 checked bag added in this price (about MYR 430 extra over the base fare)';
-  fareEl.innerHTML='<h3>Your fare</h3>'+
-   '<div><div class="big"><small>MYR</small>'+fmt(x.p)+'</div><div class="verdict-line">'+sub+'</div></div>'+
-   '<dl>'+
-   '<div><dt>Out</dt><dd>'+longDate(x.d)+'<span>'+x.o[0]+' &middot; KUL '+x.o[1]+' &rarr; '+x.o[3]+' '+x.o[2]+'</span></dd></div>'+
-   '<div><dt>Back</dt><dd>'+longDate(x.r[1])+'<span>'+x.r[0]+' &middot; '+x.r[5]+' '+x.r[2]+' &rarr; KUL '+x.r[3]+(x.r[4]!==x.r[1]?' (+1)':'')+'</span></dd></div>'+
-   '<div><dt>Stay</dt><dd>'+nights(x)+' nights<span>'+(x.o[0].slice(0,2)===x.r[0].slice(0,2)?AIR[x.o[0].slice(0,2)]:AIR[x.o[0].slice(0,2)]+' out, '+AIR[x.r[0].slice(0,2)]+' back')+' &middot; non-stop</span></dd></div>'+
-   '<div><dt>Bags</dt><dd>'+bag+'</dd></div>'+
-   '</dl>'+
-   '<a class="btn" href="'+x.l+'" target="_blank" rel="noopener noreferrer">Book on Kiwi.com <span aria-hidden="true">&rarr;</span></a>'+
-   '<p class="note">Price as returned by Kiwi.com on 16 Nov 2026. Reconfirm before paying.</p>';
-}
-prev.addEventListener('click',function(){idx=Math.max(0,idx-per);render()});
-next.addEventListener('click',function(){idx=Math.min(MONTHS.length-per,idx+per);render()});
-mq.addEventListener('change',render);
-el('jump-cheapest').addEventListener('click',function(){
-  var c=DATA.filter(function(x){return x.p===min}).sort(function(a,b){return a.d<b.d?-1:1})[0];select(c.d,true)});
-var c0=DATA.filter(function(x){return x.p===min}).sort(function(a,b){return a.d<b.d?-1:1})[0];
-fareEl.innerHTML='<p class="empty">Select a date to see the flights.</p>';
-idx=2;render();select(c0.d,false);
-})();
 </script>
-<script>
-(function(){var tabs=document.querySelectorAll('.tab'),ps=document.querySelectorAll('[data-tab]');
-function go(n,push){tabs.forEach(function(t){t.setAttribute('aria-selected',t.dataset.go===n?'true':'false')});ps.forEach(function(p){p.hidden=p.dataset.tab!==n});document.title=n==='bud'?'KUL to Budapest, Nov 2026 to Apr 2027 - round trip fares in MYR':document.documentElement.dataset.t;if(push)history.replaceState(null,'',n==='bud'?'#budapest':location.pathname+location.search)}
-document.documentElement.dataset.t=document.title;
-tabs.forEach(function(t){t.addEventListener('click',function(){go(t.dataset.go,true)})});
-if(location.hash==='#budapest')go('bud',false)})();
-</script>
+<script type="module" src="app.mjs" onerror="noScript()"></script>
+<script nomodule>noScript()</script>
 </body>
 </html>
-
