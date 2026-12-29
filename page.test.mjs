@@ -290,8 +290,9 @@ both('any text in the link is handled, and capitals work', async go => {
 both('a missing address shows the 404 page at any depth', async go => {
   for (const path of ['nope', 'a/b/c.html']) {
     const p = await go('', { path: BASE + path });
-    await p.until(`$('h1')?.textContent === 'No flight to this page' && document.fonts.status === 'loaded'`);
-    assert.ok(await p.run(`return document.fonts.check('700 20px "Barlow Condensed"') && [...document.fonts].every(f => f.status === 'loaded')`), 'its fonts must load too');
+    await p.until(`$('h1')?.textContent === 'No flight to this page'`);
+    // load() rejects when a font file is missing. document.fonts.status says "loaded" before loading starts, so it proves nothing.
+    assert.deepEqual(await p.run(`return (await Promise.all([...document.fonts].map(f => f.load()))).map(f => f.status)`), ['loaded', 'loaded']);
     await noOverflow(p);
     await p.run(`$('a').click()`);
     await p.until(READY);
