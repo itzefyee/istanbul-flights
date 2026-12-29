@@ -180,7 +180,10 @@ function renderFare(f, { min, lo, hi }, fares) {
   const { data, dest } = current;
   if (!f) return $('fare').replaceChildren(h('h3', {}, 'No fare matches'), h('p', { class: 'empty' }, `No saved fare to ${dest.city} fits these choices.`),
     button('Show all fares', () => { $('nonstop').checked = false; if (!chosenFares().length) $('bag').checked = !$('bag').checked; renderChoices(); }));
-  const verdict = f.price === min ? 'Lowest fare for these choices' : f.price <= lo ? 'Cheaper than most dates' : f.price >= hi ? 'Higher than most dates' : 'Typical for this window';
+  // "Most" has to be more than half: with many equal prices, the cheapest third alone does not promise that.
+  const most = test => fares.filter(test).length > fares.length / 2;
+  const verdict = f.price === min ? 'Lowest fare for these choices' : f.price <= lo && most(x => x.price > f.price) ? 'Cheaper than most dates'
+    : f.price >= hi && most(x => x.price < f.price) ? 'Higher than most dates' : 'Typical for this window';
   const line = (k, v, sub) => h('div', {}, h('dt', {}, k), h('dd', {}, v, [sub].flat().filter(Boolean).map(s => h('span', {}, s))));
   $('fare').replaceChildren(...[
     h('h3', {}, 'Your fare'),

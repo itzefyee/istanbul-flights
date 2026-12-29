@@ -7,7 +7,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import http from 'node:http';
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
-import { dealLabel, day, isNonstop, perDay, routeUrl, searchUrl, validateConfig, visibleConfig } from './fares.mjs';
+import { dealLabel, day, isNonstop, nightsBetween, perDay, routeUrl, searchUrl, validateConfig, visibleConfig } from './fares.mjs';
 
 const BASE = '/istanbul-flights/'; // GitHub Pages serves the site from this folder
 const SIZES = { phone: [390, 844], desktop: [1280, 900] };
@@ -211,6 +211,20 @@ both('the price label compares only fares with the same choices, and keeps its r
   await q.until(READY);
   const none = await look(q);
   assert.deepEqual([none.text, none.height], ['', height]);
+});
+
+both('the words above the price label never contradict it, also when many dates cost the same', async go => {
+  const d = structuredClone(saved[ONE]), first = perDay(d.fares.filter(f => f.bag === 1 && isNonstop(f))).slice(0, 20);
+  assert.equal(first.length, 20, 'the test needs 20 dates');
+  // 4 dates at 100, 10 at 200, 6 at 300: 200 is in the cheapest third, but only 30% of the dates cost more.
+  d.fares = first.map((f, i) => ({ ...f, price: i < 4 ? 100 : i < 14 ? 200 : 300 }));
+  fake = { [`data/${ONE}.json`]: { body: d } };
+  const p = await go('#' + ONE);
+  await p.until(READY);
+  const at = async i => { await p.run(`$('#sky-input').value = ${nightsBetween(d.window.from, first[i].out.dep)}; $('#sky-input').dispatchEvent(new Event('input'))`); return p.run(`return [$('.verdict-line').textContent, $('.deal').textContent]`); };
+  assert.deepEqual(await at(0), ['Lowest fare for these choices', 'Cheaper than 80% of the 20 priced dates in this window']);
+  assert.deepEqual(await at(10), ['Typical for this window', 'Cheaper than 30% of the 20 priced dates in this window']);
+  assert.deepEqual(await at(19), ['Higher than most dates', '']);
 });
 
 both('a trip on separate tickets shows its risk', async go => {
